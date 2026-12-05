@@ -22,7 +22,7 @@
 [![C++](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)]()
 [![RSEI](https://img.shields.io/badge/RSEI%20verified-12%2F12-success.svg)]()
 [![Edit Log](https://img.shields.io/badge/edit%20log-chain%20valid-2D6A4F.svg)]()
-![License](https://img.shields.io/badge/License-Sovereign-blueviolet?style=for-the-badge)
+)
 
 </div>
 
@@ -30,9 +30,6 @@
 
 <p align="center">
   RSNN-3 is a recursive cognitive system that learns while it runs. It admits knowledge, keeps it across restarts, recalls it in later thought, executes its own evolved recursive weights, and writes every change it makes to itself into one hash-chained, rollback-capable model file. Nothing here is an external LLM in a costume. The chat surface shows exactly what the system recalled and computed, and nothing it did not.
-  All things contained in this repository are under the terms of the Somnus Sovereign Anti-Exploitation License, <a href="https://github.com/calisweetleaf/somnus-license">somnus-license</a>.
-</p>
-<!-- TODO: the repository has no LICENSE file yet. Add one before release, or change this line. -->
 
 ---
 
