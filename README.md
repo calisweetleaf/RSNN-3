@@ -491,9 +491,5 @@ This section names who built it.
 
 ---
 
-## License
-
-This section states the terms the work is released under.
-
 Released under the Somnus Sovereign Anti-Exploitation License. See [somnus-license](https://github.com/calisweetleaf/somnus-license).
 <!-- TODO: add the LICENSE file to the repo root. -->
