@@ -6,3 +6,29 @@ __pycache__/
 production_doctor.log
 .python_doctor/
 production_doctor_report.*
+
+# Private Sovereign OpenRouter / credentials (never release)
+Somnus-Openrouter-Router/
+**/Somnus-Openrouter-Router/
+sovereign_openrouter.py
+**/sovereign_openrouter.py
+openrouter_wrapper.py
+**/openrouter_wrapper.py
+openrouter.yaml
+**/openrouter.yaml
+.env
+.env.*
+*.key
+.gpt_zero_config_key
+tui/node_modules/
+tui/.sessions/
+
+# Private research canons, literary books, exports, and experimental runs (never release)
+THE-BIBLE/
+lore&synch/
+exports/
+runtime/runs/rosemary_live_v3/
+rsnn-3-current.zip
+.agents/board/board.jsonl.cursors/
+extra-install.log
+runtime/runs/monet_v4_aurum/

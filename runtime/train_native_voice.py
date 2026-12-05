@@ -105,6 +105,8 @@ def main(argv: Iterable[str] | None = None) -> int:
                         help="optimizer updates per four-example grounded batch")
     parser.add_argument("--teacher-model", help="OpenRouter model id; replaces each target with tutor output")
     parser.add_argument("--api-key-env", default="OPENROUTER_API_KEY")
+    parser.add_argument("--assimilate", type=Path, help="External model (.gguf/.safetensors/.pt/.onnx) to cannibalize into RWA before training RTG")
+    parser.add_argument("--assimilate-layers", type=int, default=8, help="Max donor layers to assimilate into RWA")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -118,6 +120,13 @@ def main(argv: Iterable[str] | None = None) -> int:
 
     chat_args = SimpleNamespace(seed=args.seed, mrc=False, iala_filter=None, save_every=0, json=False)
     session = ChatSession(args.model.resolve(), chat_args)
+    assim_entry = None
+    if args.assimilate is not None:
+        assim_entry = session.loop.assimilate_external_model(
+            str(args.assimilate.resolve()),
+            max_layers=args.assimilate_layers,
+        )
+        print(f"assimilated donor={assim_entry['alias']} rwa_layers={assim_entry['layers_assimilated']}", flush=True)
     losses, utterances, grounded = [], [], []
     try:
         for epoch in range(max(1, args.epochs)):
@@ -170,6 +179,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "model": str(args.model.resolve()), "examples": len(rows), "epochs": args.epochs,
             "updates": ((len(grounded) + batch_size - 1) // batch_size) * max(1, args.updates_per_example),
             "teacher_model": args.teacher_model, "tutor_boundary": "voice weights only",
+            "assimilated_donor": assim_entry,
             "loss_first": losses[0], "loss_last": losses[-1], "utterances": utterances,
             "loss_curve": losses, "evaluations": evaluations,
             "lqt_sync": sync,

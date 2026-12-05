@@ -175,6 +175,10 @@ class URSMIFContradictionSentinel:
             self._logger.warning("URSMIF monitor initialization failed: %s", exc)
 
     def _default_ursmif_path(self) -> Path:
+        repo_root = Path(__file__).resolve().parents[4]
+        lobe = repo_root / "cognition" / "ursmif_lobe.py"
+        if lobe.exists():
+            return lobe
         root = Path(__file__).resolve().parents[3]
         return root / "rosemary_integration" / "ursmif-theory.py"
 

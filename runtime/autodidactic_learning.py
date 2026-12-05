@@ -169,15 +169,31 @@ DEFAULT_THEOREM_ROOT = _REPO_ROOT / "lqt" / "iala" / "theorems"
 
 # Import breath phase system for unified synchronization
 try:
-    from sacred_harmonic_ratio import (
-        BreathPhase, PHI, TAU, SACRED_RATIO, PSALTER_SCALE,
-        get_sacred_breath_synchronizer, with_breath
+    from rosemary.canon.breath_phase import (
+        BreathPhase,
+        get_sacred_breath_synchronizer,
     )
-    BREATH_SYSTEM_AVAILABLE = True
-    logger.info("Breath phase system imported for autodidactic learning")
-except ImportError as e:
-    logger.warning(f"Failed to import breath phase system: {e}")
+    PHI = (1.0 + math.sqrt(5.0)) / 2.0
+    TAU = 2.0 * math.pi
+    SACRED_RATIO = 0.257518
+    PSALTER_SCALE = 1.0
+    def with_breath(func):
+        return func
+    # RosemaryFullLoop owns the single canonical SacredBreathSynchronizer and pushes
+    # breath phases into ethical_filter.breath_adapter deterministically per step.
     BREATH_SYSTEM_AVAILABLE = False
+    logger.info("Canonical BreathPhase imported for autodidactic learning")
+except ImportError:
+    try:
+        from sacred_harmonic_ratio import (
+            BreathPhase, PHI, TAU, SACRED_RATIO, PSALTER_SCALE,
+            get_sacred_breath_synchronizer, with_breath
+        )
+        BREATH_SYSTEM_AVAILABLE = True
+        logger.info("Breath phase system imported for autodidactic learning")
+    except ImportError as e:
+        logger.warning(f"Failed to import breath phase system: {e}")
+        BREATH_SYSTEM_AVAILABLE = False
 
     class BreathPhase(Enum):
         INHALE = auto()
@@ -221,7 +237,9 @@ class EthicalLearningFilter:
     # absence of ethical keywords is not evidence against technical knowledge.
     # Breath controls learning intensity, not the truth/admissibility of a fact.
     DEFAULT_ACCEPTANCE_THRESHOLD = 0.5
-    DEFAULT_NEUTRAL_PRIOR = 1.0
+    # Empirical calibration default (configurable via configure(neutral_prior=...));
+    # replaces 1.0 which pinned all zero-feature text at p=0.800 for reliability=0.8.
+    DEFAULT_NEUTRAL_PRIOR = 0.65
 
     def __init__(self, ethical_dimensions: int = 5, embedding_dim: int = 512,
                  acceptance_threshold: float = DEFAULT_ACCEPTANCE_THRESHOLD,
@@ -283,7 +301,8 @@ class EthicalLearningFilter:
             NarrativeArchetype("adaptive_learner", [0.7, 0.8, 0.7, 0.7, 0.7])
         ]
     
-    def filter_knowledge(self, knowledge_content: str, source_reliability: float) -> Dict[str, Any]:
+    def filter_knowledge(self, knowledge_content: str, source_reliability: float,
+                         source_class: str = "external") -> Dict[str, Any]:
         """Filter knowledge through ethical lens"""
         # Compute ethical alignment score
         content_vector = self._extract_ethical_features(knowledge_content)
@@ -323,6 +342,7 @@ class EthicalLearningFilter:
             'reliability': float(reliability_factor),
             'breath_factor': float(breath_factor),
             'features': [float(f) for f in content_vector],
+            'source_class': source_class,
             'reason': reason,
             'content_head': knowledge_content[:80],
         })
@@ -336,6 +356,8 @@ class EthicalLearningFilter:
             'accepted': accepted,
             'decision_reason': reason,
             'ethical_features': [float(f) for f in content_vector],
+            'source_class': source_class,
+            'neutral_prior': self.neutral_prior,
             'filtered_content': knowledge_content if accepted else None
         }
     
@@ -826,6 +848,10 @@ class TriaxialKnowledgeEntity:
     application_count: int = 0
     synthesis_count: int = 0
     evolution_history: List[Dict] = field(default_factory=list)
+    # Provenance & synthesis lineage (backward-compatible defaults for legacy checkpoints)
+    source_class: str = "external"
+    synthesis_depth: int = 0
+    source_lineage: List[str] = field(default_factory=list)
     
     def update_from_application(self, success: bool, context: Dict[str, Any]):
         """Update entity based on application results"""
@@ -878,9 +904,13 @@ class EnhancedKnowledgeGraph:
         
     def add_knowledge(self, content: str, source: str, 
                      initial_abstraction_level: str = "functional_patterns",
-                     source_reliability: float = 0.8) -> Optional[TriaxialKnowledgeEntity]:
+                     source_reliability: float = 0.8,
+                     source_class: str = "external",
+                     synthesis_depth: int = 0,
+                     source_lineage: Optional[List[str]] = None) -> Optional[TriaxialKnowledgeEntity]:
         # 1. Ethical filtering
-        ethical_assessment = self.ethical_filter.filter_knowledge(content, source_reliability=source_reliability)
+        ethical_assessment = self.ethical_filter.filter_knowledge(
+            content, source_reliability=source_reliability, source_class=source_class)
 
         if ethical_assessment['filtered_content'] is None:
             logger.info(f"Knowledge filtered out by ethical assessment: {content[:100]}...")
@@ -922,7 +952,10 @@ class EnhancedKnowledgeGraph:
             contradiction_level=0.0,
             integration_difficulty=0.5,
             abstraction_level=initial_abstraction_level,
-            abstraction_rank=abstraction_level.abstraction_rank
+            abstraction_rank=abstraction_level.abstraction_rank,
+            source_class=str(source_class),
+            synthesis_depth=int(synthesis_depth),
+            source_lineage=list(source_lineage) if source_lineage else [],
         )
 
         # 5. Check for contradictions with existing knowledge
@@ -992,13 +1025,49 @@ class EnhancedKnowledgeGraph:
 # ================================================================
 
 
+def effective_source_class(entity: TriaxialKnowledgeEntity) -> str:
+    """Return entity provenance class, inferring legacy untagged records without mutating them."""
+    sc = getattr(entity, "source_class", None)
+    if sc and sc != "external":
+        return str(sc)
+    url = str(getattr(entity, "source_url", "") or "")
+    text = str(getattr(entity, "content_text", "") or "")
+    if url == "meta_reflection_feedback" or text.startswith("Meta-reflection insight:"):
+        return "metareflection"
+    if url.startswith("synthesis:") or text.startswith("Synthesis from "):
+        return "synthesis"
+    return str(sc or "external")
+
+
+def effective_synthesis_depth(entity: TriaxialKnowledgeEntity) -> int:
+    """Return synthesis depth, inferring >=1 for legacy untagged synthetic entities."""
+    depth = int(getattr(entity, "synthesis_depth", 0) or 0)
+    if depth > 0:
+        return depth
+    if effective_source_class(entity) == "synthesis":
+        text = str(getattr(entity, "content_text", "") or "")
+        return max(1, text.count("Synthesis from "))
+    return 0
+
+
 class RTAAttention:
     """RTA structural attention: selects what receives computation."""
 
-    def select(self, query: str, entities: List[TriaxialKnowledgeEntity], max_entities: int = 5):
+    def select(
+        self,
+        query: str,
+        entities: List[TriaxialKnowledgeEntity],
+        max_entities: int = 5,
+        exclude_source_classes: Optional[Set[str]] = None,
+        max_synthesis_depth: Optional[int] = None,
+    ):
         query_words = set(re.findall(r"\w+", query.lower()))
         scored = []
         for entity in entities:
+            if exclude_source_classes and effective_source_class(entity) in exclude_source_classes:
+                continue
+            if max_synthesis_depth is not None and effective_synthesis_depth(entity) > max_synthesis_depth:
+                continue
             content_words = set(re.findall(r"\w+", entity.content_text.lower()))
             lexical = len(query_words.intersection(content_words)) / max(len(query_words), 1)
             structural = 0.5 * entity.reliability_score + 0.3 * entity.ethical_coherence
@@ -1014,19 +1083,54 @@ class RTAAttention:
 class KnowledgeSynthesisEngine:
     """Advanced knowledge synthesis with triaxial integration"""
     
-    def __init__(self, knowledge_graph: EnhancedKnowledgeGraph):
+    def __init__(self, knowledge_graph: EnhancedKnowledgeGraph, max_synthesis_depth: Optional[int] = 1):
         self.knowledge_graph = knowledge_graph
         self.synthesis_history = deque(maxlen=1000)
         self.rta_attention = RTAAttention()
+        # Configurable experimental control: 1 caps output depth at 1 (depth-0 inputs only);
+        # higher values or None allow multi-order abstraction while preserving lineage independence.
+        self.max_synthesis_depth: Optional[int] = max_synthesis_depth
+
+    @staticmethod
+    def _select_independent_lineage(
+        candidates: List[TriaxialKnowledgeEntity], max_entities: int
+    ) -> List[TriaxialKnowledgeEntity]:
+        """Reject self-citation: never synthesize an entity alongside its ancestors/descendants
+        or combine two synthetic entities that share an underlying primary-source lineage."""
+        selected: List[TriaxialKnowledgeEntity] = []
+        selected_hashes: Set[str] = set()
+        covered_lineage: Set[str] = set()
+        for entity in candidates:
+            h = entity.content_hash
+            ancestors = set(getattr(entity, "source_lineage", []) or [])
+            lineage_closure = {h} | ancestors
+            # Reject if entity is already an ancestor of a selected entity
+            if h in covered_lineage:
+                continue
+            # Reject if entity derives from any already-selected entity
+            if ancestors & selected_hashes:
+                continue
+            # Reject if two synthetic entities overlap on shared primary lineage
+            if effective_synthesis_depth(entity) > 0 and (lineage_closure & covered_lineage):
+                continue
+            selected.append(entity)
+            selected_hashes.add(h)
+            covered_lineage |= lineage_closure
+            if len(selected) >= max_entities:
+                break
+        return selected
         
     def synthesize_knowledge(self, query: str, synthesis_level: str = "conceptual_frameworks") -> Dict[str, Any]:
         """Synthesize knowledge across multiple entities"""
         
-        # 1. Find relevant knowledge entities
+        # 1. Find relevant knowledge entities (lineage-independent & depth-bounded)
         relevant_entities = self._find_relevant_entities(query)
         
         if not relevant_entities:
             return {'success': False, 'message': 'No relevant knowledge found'}
+        next_depth = max((effective_synthesis_depth(e) for e in relevant_entities), default=0) + 1
+        if self.max_synthesis_depth is not None and next_depth > self.max_synthesis_depth:
+            return {'success': False, 'message': f'Synthesis depth cap reached ({self.max_synthesis_depth})'}
         
         # 2. Navigate to appropriate abstraction level
         abstraction_result = self.knowledge_graph.abstraction_ladder.navigate_to_level(
@@ -1088,11 +1192,17 @@ class KnowledgeSynthesisEngine:
         }
     
     def _find_relevant_entities(self, query: str, max_entities: int = 5) -> List[TriaxialKnowledgeEntity]:
-        return self.rta_attention.select(
+        if self.max_synthesis_depth is not None and self.max_synthesis_depth <= 0:
+            return []
+        input_max_depth = None if self.max_synthesis_depth is None else max(0, self.max_synthesis_depth - 1)
+        candidates = self.rta_attention.select(
             query,
             list(self.knowledge_graph.entities.values()),
-            max_entities=max_entities,
+            max_entities=max(max_entities * 3, max_entities),
+            exclude_source_classes={"metareflection"},
+            max_synthesis_depth=input_max_depth,
         )
+        return self._select_independent_lineage(candidates, max_entities=max_entities)
     
     def _perform_synthesis(self, entities: List[TriaxialKnowledgeEntity], 
                           synthesis_level: str, modulation: Dict[str, float]) -> Dict[str, Any]:
@@ -1190,6 +1300,16 @@ class KnowledgeSynthesisEngine:
         else:
             avg_ethical_vector = [0.0] * 5
 
+        parent_depth = max((effective_synthesis_depth(e) for e in source_entities), default=0)
+        new_depth = parent_depth + 1
+        lineage: List[str] = []
+        seen_lineage: Set[str] = set()
+        for src_entity in source_entities:
+            for h in [src_entity.content_hash, *list(getattr(src_entity, "source_lineage", []) or [])]:
+                if h and h not in seen_lineage:
+                    seen_lineage.add(h)
+                    lineage.append(h)
+
         return TriaxialKnowledgeEntity(
             content_hash=content_hash,
             content_text=synthesis_result['content'],
@@ -1204,7 +1324,10 @@ class KnowledgeSynthesisEngine:
             integration_difficulty=0.3,
             abstraction_level=synthesis_level,
             abstraction_rank=self.knowledge_graph.abstraction_ladder.levels[synthesis_level].abstraction_rank,
-            synthesis_count=1,
+            synthesis_count=new_depth,
+            source_class="synthesis",
+            synthesis_depth=new_depth,
+            source_lineage=lineage,
         )
 
 # ================================================================
@@ -1233,6 +1356,7 @@ class IntegratedAutodidacticLearner:
         self.metacognitive_monitor = self.knowledge_graph.metacognitive_monitor
         self.abstraction_ladder = self.knowledge_graph.abstraction_ladder
         self.synthesis_engine = self.knowledge_graph.synthesis_engine
+        self.synthesis_engine.max_synthesis_depth = self.config.get('max_synthesis_depth', 1)
         
         # Learning state management
         self.learning_state = "initialized"  # States: initialized, exploring, integrating, synthesizing, reflecting
@@ -1362,6 +1486,7 @@ class IntegratedAutodidacticLearner:
             'ethical_threshold': 0.5,
             'contradiction_threshold': 0.7,
             'synthesis_confidence_threshold': 0.6,
+            'max_synthesis_depth': 1,
             'autonomous_learning_interval': 30.0,  # seconds
             'max_autonomous_cycles': 1000,
             'stability_check_frequency': 10,
@@ -1630,8 +1755,11 @@ class IntegratedAutodidacticLearner:
         """Generate creative learning queries for dream phase"""
         creative_queries = []
         
-        # Combine existing entities in novel ways
-        entities = list(self.knowledge_graph.entities.values())
+        # Combine existing non-metareflection entities in novel ways
+        entities = [
+            e for e in self.knowledge_graph.entities.values()
+            if effective_source_class(e) != "metareflection"
+        ]
         if len(entities) >= 2:
             import random
             random.shuffle(entities)
@@ -1656,7 +1784,13 @@ class IntegratedAutodidacticLearner:
         
         # Find entities from different abstraction levels for creative combination
         entities_by_level = {}
+        max_d = self.synthesis_engine.max_synthesis_depth
+        input_cap = None if max_d is None else max(0, max_d - 1)
         for entity in self.knowledge_graph.entities.values():
+            if effective_source_class(entity) == "metareflection":
+                continue
+            if input_cap is not None and effective_synthesis_depth(entity) > input_cap:
+                continue
             level = entity.abstraction_level
             if level not in entities_by_level:
                 entities_by_level[level] = []
@@ -1702,8 +1836,12 @@ class IntegratedAutodidacticLearner:
             }
             
             # Get a random existing topic to expand on
-            if self.knowledge_graph.entities:
-                random_entity = np.random.choice(list(self.knowledge_graph.entities.values()))
+            eligible = [
+                e for e in self.knowledge_graph.entities.values()
+                if effective_source_class(e) != "metareflection"
+            ]
+            if eligible:
+                random_entity = np.random.choice(eligible)
                 topic_words = random_entity.content_text.split()[:3]
                 topic = " ".join(topic_words)
                 
@@ -1742,7 +1880,13 @@ class IntegratedAutodidacticLearner:
     
     def _find_entity_clusters(self) -> List[List[TriaxialKnowledgeEntity]]:
         """Find clusters of related entities"""
-        entities = list(self.knowledge_graph.entities.values())
+        max_d = self.synthesis_engine.max_synthesis_depth
+        input_cap = None if max_d is None else max(0, max_d - 1)
+        entities = [
+            e for e in self.knowledge_graph.entities.values()
+            if effective_source_class(e) != "metareflection"
+            and (input_cap is None or effective_synthesis_depth(e) <= input_cap)
+        ]
         clusters = []
         
         # Simple clustering based on similarity threshold
@@ -1889,7 +2033,11 @@ class IntegratedAutodidacticLearner:
     def learn_from_text(self, text: str, source: str = "manual_input", 
                        abstraction_level: str = "functional_patterns", 
                        breath_phase: Optional['BreathPhase'] = None,
-                       emotion_matrix: Optional[torch.Tensor] = None) -> Dict[str, Any]:
+                       emotion_matrix: Optional[torch.Tensor] = None,
+                       source_reliability: float = 0.8,
+                       source_class: str = "external",
+                       synthesis_depth: int = 0,
+                       source_lineage: Optional[List[str]] = None) -> Dict[str, Any]:
         """Learn from provided text with full framework integration"""
         
         if breath_phase is not None:
@@ -1897,8 +2045,19 @@ class IntegratedAutodidacticLearner:
         if emotion_matrix is None:
             emotion_matrix = torch.zeros(self.config['embedding_dim'])
         previous = hashlib.sha256(text.encode()).hexdigest() in self.knowledge_graph.entities
-        entity = self.knowledge_graph.add_knowledge(text, source, abstraction_level)
-        result = {'success': entity is not None, 'source': source, 'new_entity': not previous and entity is not None}
+        entity = self.knowledge_graph.add_knowledge(
+            text, source, abstraction_level,
+            source_reliability=source_reliability,
+            source_class=source_class,
+            synthesis_depth=synthesis_depth,
+            source_lineage=source_lineage,
+        )
+        result = {
+            'success': entity is not None,
+            'source': source,
+            'source_class': source_class,
+            'new_entity': not previous and entity is not None,
+        }
         if entity is None:
             result['reason'] = 'Knowledge rejected by admission filter'
         else:
@@ -2101,59 +2260,28 @@ class IntegratedAutodidacticLearner:
             return {'success': False, 'error': str(e)}
     
     def _process_through_memory_system(self, text: str, emotion_matrix: torch.Tensor, abstraction_level: str) -> Dict[str, Any]:
-        """Process through unified_sovereign_memory → recursive_tensor → arfs_tensor"""
-        try:
-            # Import memory system components
-            from memory_system.archive.unified_sovereign_memory import UnifiedSovereignMemory
-            from memory_system.recursive_tensor.recursive_tensor import RecursiveTensor
-            from memory_system.arfs_tensor.arfs_tensor import EnhancedARFSTensor
-            
-            # Initialize memory system components if not already done
-            if not hasattr(self, 'unified_memory'):
-                self.unified_memory = UnifiedSovereignMemory()
-            if not hasattr(self, 'recursive_tensor'):
-                self.recursive_tensor = RecursiveTensor()
-            if not hasattr(self, 'arfs_tensor'):
-                self.arfs_tensor = EnhancedARFSTensor()
-            
-            # 1. Process through unified_sovereign_memory
-            memory_input = {
-                'content': text,
-                'emotion_matrix': emotion_matrix,
-                'abstraction_level': abstraction_level,
-                'timestamp': time.time()
-            }
-            unified_result = self.unified_memory.process_input(memory_input)
-            
-            # 2. Send result to recursive_tensor (main processor)
-            recursive_result = self.recursive_tensor.process_memory_state(unified_result)
-            
-            # 3. Route to arfs_tensor for physical memory storage
-            arfs_result = self.arfs_tensor.store_memory_pattern(recursive_result)
-            
-            logger.info(f"Processed through memory system: {text[:50]}...")
-            
-            return {
-                'success': True,
-                'unified_result': unified_result,
-                'recursive_result': recursive_result,
-                'arfs_result': arfs_result,
-                'processing_path': 'memory_system'
-            }
-            
-        except ImportError as e:
-            logger.warning(f"Memory system components not available: {e}")
-            return {
-                'success': False,
-                'error': f'Memory system not available: {e}',
-                'fallback': 'using_knowledge_graph_only'
-            }
-        except Exception as e:
-            logger.error(f"Error processing through memory system: {e}")
-            return {
-                'success': False,
-                'error': str(e)
-            }
+        """Route admitted IALA knowledge into the bound canonical RSL memory system when attached,
+        otherwise retain directly in the triaxial knowledge graph without legacy import errors."""
+        rsl_store = getattr(self, "_rsl_store_fn", None)
+        if callable(rsl_store):
+            try:
+                mem_id = rsl_store(
+                    content=text,
+                    memory_type="semantic",
+                    metadata={"source": "iala", "abstraction_level": abstraction_level},
+                )
+                return {
+                    'success': True,
+                    'memory_id': str(mem_id),
+                    'processing_path': 'canonical_rsl_memory',
+                }
+            except Exception as e:
+                logger.error(f"Error storing IALA knowledge in canonical RSL memory: {e}")
+                return {'success': False, 'error': str(e)}
+        return {
+            'success': True,
+            'processing_path': 'knowledge_graph',
+        }
 
 # ================================================================
 # STABILITY MONITORING SYSTEM

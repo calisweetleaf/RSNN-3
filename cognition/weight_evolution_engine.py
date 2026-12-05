@@ -29,12 +29,47 @@ import threading
 from abc import ABC, abstractmethod
 from collections import defaultdict
 
-from .recursive_weight_core import RecursiveWeightCore, RecursiveWeightConfig
+from .lqt_bridge import load_original as _load_original
 from .phase_transformations import PhaseTransformationEngine, PhaseConfig
 from .reference_matrices import ReferenceMatrixManager, ReferenceConfig
 from .error_preservation import ErrorPreservationEngine, ErrorPreservationConfig, ErrorType
-from .triaxial_consciousness_core import TriaxialConsciousnessCore, ConsciousnessState
-from .category_core import EigenstateConvergenceEngine, ConvergenceResult  # eigenrecursive_operations == category_core
+from .triaxial_backbone import TriaxialBackbone as TriaxialConsciousnessCore, TriaxialState as ConsciousnessState
+from .category_core import EigenstateConvergenceEngine, ConvergenceResult, EigenstateConfig, EigenstateType
+
+_rw_orig = _load_original("recursive_weights_core")
+
+
+@dataclass
+class RecursiveWeightConfig:
+    """Configuration for RecursiveWeightCore bound to lqt/original-py-code/recursive_weights_core.py."""
+    dimension: int = 512
+    max_recursion_depth: int = 15
+    convergence_threshold: float = 1e-8
+
+
+class RecursiveWeightCore(nn.Module):
+    """Adapter binding WeightEvolutionController to the canonical RecursiveWeight implementation."""
+    def __init__(self, config: RecursiveWeightConfig):
+        super().__init__()
+        self.config = config
+        self.max_depth = config.max_recursion_depth
+        self.codebook = nn.Parameter(torch.randn(16, config.dimension) * (1.0 / np.sqrt(max(config.dimension, 1))))
+        self._rw = _rw_orig.RecursiveWeight(
+            base_codebook_index=0,
+            tensor_position=torch.tensor([1.0, 0.0, 0.0, 0.0, 0.0]),
+            phase_transform=_rw_orig.PhaseTransformation(
+                base_phase=torch.zeros(config.dimension),
+                harmonic_amplitudes=torch.randn(3, config.dimension) * 0.02,
+                frequencies=torch.tensor([1.0, 2.0, 3.0]),
+                phase_offsets=torch.tensor([0.0, np.pi / 3, 2 * np.pi / 3]),
+            ),
+            recursive_refs=[],
+            error_preservation=torch.zeros(config.dimension),
+            dimension_size=config.dimension,
+        )
+
+    def reconstruct_effective_weight(self, depth: int, current_time: float) -> torch.Tensor:
+        return self._rw(self.codebook, time_step=float(current_time), recursion_depth=int(depth))
 
 class EvolutionStrategy(Enum):
     """Strategies for weight evolution."""

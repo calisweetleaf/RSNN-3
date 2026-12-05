@@ -1408,6 +1408,94 @@ class BayesianConfigurationOrchestrator:
         })
         return self.parameter_beliefs[param_name]
 
+    def bvt2_volitional_update(
+        self,
+        evidence_map: Dict[str, float],
+        ethical_projection_map: Optional[Dict[str, float]] = None,
+        gamma: float = 0.15,
+    ) -> Dict[str, Any]:
+        """Execute Enhanced Bayesian Volition Theorem (BVT-2) liquid-parameter step.
+
+        Implements BVT-2 (Bayesian_Volition_Theorom.md §§1–6):
+        1. Unified Belief-Prior Dynamics:
+               B_t = RBUS(P_t, C_t)
+               P_{t+1} = normalize(B_t · exp(-β_t · KL(B_t || π_E(C_t))))
+        2. Adaptive Coherence Stiffness:
+               β_{t+1} = β_t · exp(-γ · KL(P_t || E))
+        3. Endogenous Contradiction & Volitional Non-Equilibrium (Theorem 2):
+               C_{t+1} = ∇P_t - ∇φ*
+               V* = ||∇P_t - ∇E|| / Z_t
+        Materializes liquid Bayesian parameters on demand so the system holds
+        however many volitional belief parameters cognition requires.
+        """
+        stiffness_belief = self.ensure_beta_parameter("bvt2.coherence_stiffness", mean=0.5, strength=4.0)
+        volition_belief = self.ensure_beta_parameter("bvt2.volitional_momentum", mean=0.25, strength=4.0)
+        cohesion_belief = self.ensure_beta_parameter("bvt2.ethical_cohesion", mean=0.75, strength=4.0)
+
+        s_a = float(stiffness_belief.distribution_params["alpha"])
+        s_b = float(stiffness_belief.distribution_params["beta"])
+        beta_t = float(np.clip(s_a / max(s_a + s_b, 1e-8), 0.05, 0.99))
+
+        ethical_proj = ethical_projection_map or {}
+        kl_values: List[float] = []
+        contradiction_gradients: Dict[str, float] = {}
+        stabilized_posteriors: Dict[str, float] = {}
+
+        for param_name, raw_ev in evidence_map.items():
+            ev = float(np.clip(raw_ev, 1e-4, 1.0 - 1e-4))
+            self.ensure_beta_parameter(param_name, mean=0.5, strength=4.0)
+            self.update_parameter_with_evidence(param_name, ev, evidence_type="bvt2_rbus")
+            belief = self.parameter_beliefs[param_name]
+            if belief.distribution_type != DistributionType.BETA:
+                continue
+            a_post = float(belief.distribution_params["alpha"])
+            b_post = float(belief.distribution_params["beta"])
+            conc = max(a_post + b_post, 2e-4)
+            b_t = float(np.clip(a_post / conc, 1e-4, 1.0 - 1e-4))
+
+            # Eigenrecursive ethical projection π_E(C_t) ∈ (0, 1)
+            pi_e = float(np.clip(ethical_proj.get(param_name, ev), 1e-4, 1.0 - 1e-4))
+            # Bernoulli simplex KL(B_t || π_E(C_t))
+            kl_b_e = float(max(
+                0.0,
+                b_t * np.log(b_t / pi_e) + (1.0 - b_t) * np.log((1.0 - b_t) / (1.0 - pi_e)),
+            ))
+            kl_values.append(kl_b_e)
+
+            # BVT-2 §1.1: P_{t+1} = B_t · exp(-β_t · KL(B_t || π_E(C_t))) stabilized toward π_E
+            damping = float(np.exp(-beta_t * kl_b_e))
+            p_next = float(np.clip(damping * b_t + (1.0 - damping) * pi_e, 1e-4, 1.0 - 1e-4))
+            belief.distribution_params["alpha"] = p_next * conc
+            belief.distribution_params["beta"] = (1.0 - p_next) * conc
+            self._update_cached_config(param_name, belief)
+
+            # BVT-2 §1.3: Endogenous contradiction C_{t+1} = ∇P_t - ∇φ*
+            contradiction_gradients[param_name] = float(p_next - pi_e)
+            stabilized_posteriors[param_name] = p_next
+
+        mean_kl = float(np.mean(kl_values)) if kl_values else 0.0
+        # BVT-2 §3.1: β_{t+1} = β_t · exp(-γ · KL(P_t || E))
+        beta_next = float(np.clip(beta_t * np.exp(-gamma * mean_kl), 0.05, 0.95))
+        self.update_parameter_with_evidence("bvt2.coherence_stiffness", beta_next, evidence_type="bvt2_meta")
+
+        # BVT-2 Theorem 2 & §6.2: Volitional momentum V* = ||∇P_t - ∇E|| / Z_t
+        grad_vec = np.array(list(contradiction_gradients.values()), dtype=np.float64) if contradiction_gradients else np.zeros(1)
+        z_t = float(np.sqrt(max(len(grad_vec), 1)))
+        v_star = float(np.clip(np.linalg.norm(grad_vec) / z_t, 0.0, 1.0))
+        ethical_cohesion = float(np.clip(1.0 - v_star, 0.0, 1.0))
+        self.update_parameter_with_evidence("bvt2.volitional_momentum", v_star, evidence_type="bvt2_meta")
+        self.update_parameter_with_evidence("bvt2.ethical_cohesion", ethical_cohesion, evidence_type="bvt2_meta")
+
+        return {
+            "coherence_stiffness_beta": beta_next,
+            "mean_kl_to_ethical": mean_kl,
+            "volitional_momentum_v_star": v_star,
+            "ethical_cohesion": ethical_cohesion,
+            "endogenous_contradictions": contradiction_gradients,
+            "stabilized_posteriors": stabilized_posteriors,
+            "liquid_parameter_count": len(self.parameter_beliefs),
+        }
+
     def export_identity(self) -> Dict[str, Any]:
         """Non-tensor schema needed to rebuild dynamically created beliefs."""
         return {

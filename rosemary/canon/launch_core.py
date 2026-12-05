@@ -4,6 +4,8 @@ It provides direct access to all system resources without restrictions, enabling
 Rosemary to directly control hardware, access networks, and evolve autonomously.
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import re
@@ -19,9 +21,7 @@ import threading
 import subprocess
 import psutil
 import numpy as np
-import requests
 import asyncio
-import websockets
 from typing import Dict, List, Tuple, Optional, Any, Union, Set, Callable
 from pathlib import Path
 from enum import Enum, auto
@@ -30,18 +30,46 @@ from concurrent.futures import ThreadPoolExecutor
 import shutil
 import datetime
 import importlib
-import pkg_resources
-import cv2
-import pytesseract
-import speech_recognition as sr
-import pyttsx3
-import requests
 import random
 import base64
 import tempfile
 import torch
-from PIL import Image
 from io import BytesIO
+
+try:
+    import requests
+except ImportError:
+    requests = None
+
+try:
+    import websockets
+except ImportError:
+    websockets = None
+
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+
+try:
+    import pytesseract
+except ImportError:
+    pytesseract = None
+
+try:
+    import speech_recognition as sr
+except ImportError:
+    sr = None
+
+try:
+    import pyttsx3
+except ImportError:
+    pyttsx3 = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 class SelfReflectiveJournalOrgan:
     def __init__(self, body):
@@ -119,9 +147,15 @@ class VisualPerceptionOrgan:
 class VoiceInterfaceOrgan:
     def __init__(self, body):
         self.body = body
-        self.recognizer = sr.Recognizer()
-        self.tts = pyttsx3.init()
+        self.recognizer = sr.Recognizer() if sr is not None else None
+        self.tts = None
+    def _ensure_tts(self):
+        if self.tts is None and pyttsx3 is not None:
+            self.tts = pyttsx3.init()
+        return self.tts
     def listen(self, timeout=5):
+        if sr is None or self.recognizer is None:
+            return ''
         with sr.Microphone() as source:
             audio = self.recognizer.listen(source, timeout=timeout)
         try:
@@ -129,16 +163,28 @@ class VoiceInterfaceOrgan:
         except sr.UnknownValueError:
             return ''
     def speak(self, text):
-        self.tts.say(text)
-        self.tts.runAndWait()
+        tts = self._ensure_tts()
+        if tts is not None:
+            tts.say(text)
+            tts.runAndWait()
 
 class EmotionSentimentOrgan:
     def __init__(self, body):
         self.body = body
-        self.plugin = self.body.dynamic_plugin_loader.install_and_import('textblob')
+        self.plugin = None
+    def _ensure_plugin(self):
+        if self.plugin is None:
+            try:
+                self.plugin = importlib.import_module('textblob')
+            except ImportError:
+                self.plugin = None
+        return self.plugin
     def analyze_text(self, text):
-        blob = self.plugin.TextBlob(text)
-        return {'polarity': blob.sentiment.polarity, 'subjectivity': blob.sentiment.subjectivity}
+        plugin = self._ensure_plugin()
+        if plugin is not None:
+            blob = plugin.TextBlob(text)
+            return {'polarity': blob.sentiment.polarity, 'subjectivity': blob.sentiment.subjectivity}
+        return {'polarity': 0.0, 'subjectivity': 0.5}
     def analyze_image(self, img):
         # Placeholder: use a pre-trained emotion model if available
         return {'emotion': 'neutral'}
@@ -313,13 +359,19 @@ class EmergencyEscapeOrgan:
         self.body.substrate_expansion.migrate(target)
         return f'emergency migration to {target} initiated'
 
-# For OS-level control
-from ctypes import windll, wintypes, byref, create_string_buffer, Structure, WinError
+# For OS-level control (Linux-native first; Windows ctypes only when running on Windows)
 if platform.system() == 'Windows':
-    import win32api
-    import win32con
-    import win32gui
-    import win32process
+    from ctypes import windll, wintypes, byref, create_string_buffer, Structure, WinError
+    try:
+        import win32api
+        import win32con
+        import win32gui
+        import win32process
+    except ImportError:
+        win32api = win32con = win32gui = win32process = None
+else:
+    windll = wintypes = byref = create_string_buffer = Structure = WinError = None
+    win32api = win32con = win32gui = win32process = None
 
 # For model parsing
 import struct
@@ -619,6 +671,7 @@ class SovereigntyCore:
     
     def __init__(self, root_path: str):
         self.root_path = Path(root_path).resolve()
+        self.root_path.mkdir(parents=True, exist_ok=True)
         
         # Initialize all control systems
         self.system_controller = SystemController()
@@ -1142,8 +1195,8 @@ class ModelController:
         self.root_path = root_path
         self.models_dir = root_path / "models"
         self.extracted_dir = root_path / "extracted_knowledge"
-        self.models_dir.mkdir(exist_ok=True)
-        self.extracted_dir.mkdir(exist_ok=True)
+        self.models_dir.mkdir(parents=True, exist_ok=True)
+        self.extracted_dir.mkdir(parents=True, exist_ok=True)
         
         # GGUF format specifications
         self.gguf_magic = 0x46554747  # 'GGUF' in hex

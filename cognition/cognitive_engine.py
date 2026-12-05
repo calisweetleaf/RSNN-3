@@ -170,6 +170,10 @@ class ThoughtState:
             'ere': float(m.get('ere', 0.0)),
             'rbu': float(m.get('rbu', 0.0)),
             'es': float(m.get('es', 0.0)),
+            'tensor_axes': m.get('tensor_axes'),
+            'belief_entropy': m.get('belief_entropy'),
+            'step_kl_belief': m.get('step_kl_belief'),
+            'rep_diagnostic_ok': m.get('rep_diagnostic_ok'),
             'coherence': float(m.get('coherence', 0.0)),
             'psi_vector': [float(v) for v in psi],
             'decoherence_severity': m.get('decoherence_severity'),
@@ -179,7 +183,7 @@ class ThoughtState:
             'consciousness_phase': state.convergence_status,
             'phi': float(m.get('magnitude', 0.0)) / math.sqrt(3.0),
             'psi_invariant': float(np.linalg.norm(psi)) / math.sqrt(max(psi_dim, 1)),
-            'ethical_coherence': float(m.get('rbu', 0.0)),
+            'ethical_coherence': float(m.get('ere', 0.0)),
             'temporal_equilibrium': state.convergence_status in ("STABLE", "FIXED_POINT"),
             'identity_coherence': float(m.get('coherence', 0.0)),
             'breath_phase': breath_index * math.pi / 2,
@@ -540,20 +544,80 @@ class CognitiveEngine(nn.Module):
         # codebook, then apply the original RW phase/delta/reference/epsilon rule.
         recursive_keys = []
         recursive_influence = 0.0
+        assimilated_used = []
+        assimilated_influence = 0.0
         if self.weight_registry is not None:
             registry = self.weight_registry._weights
+            codebook = self.thought_encoder[0].weight
+            cb_rows = int(codebook.shape[0])
+            positional = {w._position_to_key(w.tensor_position): w for w in registry.values()}
+
             evolution = sorted((k for k in registry if k.startswith('evolution_cycle_')),
                                key=lambda k: int(k.rsplit('_', 1)[1]))[-8:]
             recursive_keys = [k for k in ('thought_processor', 'meta_cognitive_core') if k in registry] + evolution
             if recursive_keys:
-                codebook = self.thought_encoder[0].weight
-                positional = {w._position_to_key(w.tensor_position): w for w in registry.values()}
+                for k in recursive_keys:
+                    if registry[k].base_codebook_index >= cb_rows:
+                        registry[k].base_codebook_index = int(registry[k].base_codebook_index) % max(1, cb_rows)
                 effective = torch.stack([registry[k](codebook, time_step=float(self.evolution_cycles),
                                                      recursion_depth=1, weight_registry=positional)
                                          for k in recursive_keys]).mean(dim=0)
                 modulation = 0.1 * torch.tanh(effective).to(encoded_thoughts)
                 recursive_influence = float(modulation.detach().norm())
                 encoded_thoughts = encoded_thoughts * (1.0 + modulation)
+
+            # Route live cognition through assimilated donor RecursiveWeights via
+            # context-conditioned resonance gating + donor spectral R_j operators.
+            assim_all = sorted(k for k in registry if k.startswith('assimilated_'))
+            if assim_all:
+                thought_query = torch.nn.functional.normalize(
+                    encoded_thoughts.mean(dim=(0, 1)), dim=-1
+                )
+                scored_assim = []
+                for k in assim_all:
+                    w = registry[k]
+                    if w.base_codebook_index >= cb_rows:
+                        w.base_codebook_index = int(w.base_codebook_index) % max(1, cb_rows)
+                    phase_vec = w.base_phase.to(thought_query)
+                    if phase_vec.numel() != thought_query.numel():
+                        continue
+                    res_score = float(torch.dot(
+                        thought_query,
+                        torch.nn.functional.normalize(phase_vec, dim=-1),
+                    ).item())
+                    scored_assim.append((k, res_score))
+                if scored_assim:
+                    scored_assim.sort(key=lambda item: item[1], reverse=True)
+                    top_assim = scored_assim[: min(8, len(scored_assim))]
+                    gate_logits = torch.tensor(
+                        [s for _, s in top_assim],
+                        device=encoded_thoughts.device,
+                        dtype=encoded_thoughts.dtype,
+                    )
+                    gate_weights = torch.softmax(gate_logits / 0.5, dim=0)
+                    assim_delta = torch.zeros_like(encoded_thoughts)
+                    for idx_a, (k, _) in enumerate(top_assim):
+                        w = registry[k]
+                        eff_a = w(
+                            codebook,
+                            time_step=float(self.evolution_cycles),
+                            recursion_depth=1,
+                            weight_registry=positional,
+                        )
+                        eff_mod = (1.0 + 0.1 * torch.tanh(eff_a)).to(encoded_thoughts)
+                        if len(w.recursive_refs) > 0:
+                            t_mat = w.recursive_refs[0].transformation_matrix.to(encoded_thoughts)
+                            if t_mat.shape == (encoded_thoughts.shape[-1], encoded_thoughts.shape[-1]):
+                                proj = torch.nn.functional.linear(encoded_thoughts, t_mat) * eff_mod
+                            else:
+                                proj = encoded_thoughts * torch.tanh(eff_a).to(encoded_thoughts)
+                        else:
+                            proj = encoded_thoughts * torch.tanh(eff_a).to(encoded_thoughts)
+                        assim_delta = assim_delta + gate_weights[idx_a] * proj
+                        assimilated_used.append(k)
+                    assim_update = 0.25 * torch.tanh(assim_delta)
+                    assimilated_influence = float(assim_update.detach().norm())
+                    encoded_thoughts = encoded_thoughts + assim_update
         
         # Integrate consciousness context if available
         if self.thought_state.consciousness_context:
@@ -571,7 +635,10 @@ class CognitiveEngine(nn.Module):
         if self.autodidactic_learner is not None:
             learner = self.autodidactic_learner
             selected = learner.synthesis_engine.rta_attention.select(
-                task_description, list(learner.knowledge_graph.entities.values()))
+                task_description,
+                list(learner.knowledge_graph.entities.values()),
+                exclude_source_classes={"metareflection"},
+            )
             if selected:
                 memory = torch.stack([e.recursive_weight.compute_effective_value() for e in selected])
                 memory = memory.to(device=device, dtype=encoded_thoughts.dtype)
@@ -644,8 +711,13 @@ class CognitiveEngine(nn.Module):
             'knowledge_entities_used': knowledge_ids,
             'knowledge_influence_norm': knowledge_delta,
             'recursive_weights_used': recursive_keys,
-            'recursive_influence_norm': recursive_influence
-            , 'voice_state': ethically_aligned_thoughts.mean(dim=1).detach()
+            'recursive_influence_norm': recursive_influence,
+            'assimilated_weights_used': assimilated_used,
+            'assimilated_influence_norm': assimilated_influence
+            , 'voice_state': (
+                0.5 * torch.nn.functional.normalize(ethically_aligned_thoughts.mean(dim=1), dim=-1)
+                + 0.5 * torch.nn.functional.normalize(hidden_states.mean(dim=1), dim=-1)
+            ).detach()
         }
     
     def _run_triaxial_backbone(self, triaxial_input: Any, breath_phase: Optional[BreathPhase]) -> TriaxialState:
@@ -654,9 +726,9 @@ class CognitiveEngine(nn.Module):
         self.thought_state.update_from_triaxial(state, self.backbone.config.psi_dim)
         tc = self.thought_state.triaxial_context
         self.thought_state.current_plan = [
-            f"ERE stability {tc['ere']:.3f}",
-            f"RBU ethical alignment {tc['rbu']:.3f}",
-            f"ES metacognitive coherence {tc['es']:.3f}",
+            f"ERE ethical coherence {tc['ere']:.3f}",
+            f"RBU epistemic belief stability {tc['rbu']:.3f}",
+            f"ES eigenstate invariance {tc['es']:.3f}",
             f"Triaxial status {tc['convergence_status']} (distance {tc['convergence_distance']:.4f})",
         ]
         self.thought_state.add_thought_trajectory(
@@ -949,56 +1021,59 @@ class CognitiveEngine(nn.Module):
         return expanded.unsqueeze(0)
     
     def _trigger_self_modification(self, reflection_results: Dict[str, float], output: Any):
-        """Trigger self-modification based on performance feedback"""
+        """Evolve the persistent RecursiveWeight(s) in-place per W_{t+1} = E(W_t, Theta).
+
+        Preserves all previously registered evolution_cycle_* weights in the registry
+        without deleting history, while preventing unbounded creation of duplicate
+        independent RecursiveWeight objects on every turn.
+        """
         if not self.weight_registry:
             return
-        
+        if not reflection_results:
+            return
+
         overall_performance = sum(reflection_results.values()) / len(reflection_results)
-        
-        # If performance is below threshold, consider self-modification
+
         if overall_performance < 0.6:
-            logger.info(f"Low performance detected: {overall_performance:.3f}, triggering self-modification")
-            
+            logger.info(f"Low performance detected: {overall_performance:.3f}, evolving persistent RecursiveWeights in-place")
             try:
-                # Create new recursive weight for improved processing
                 self.evolution_cycles += 1
-                
-                new_weight = RecursiveWeight(
-                    base_codebook_index=self.evolution_cycles % 10,
-                    tensor_position=torch.tensor([0.0, 0.0, 1.0, 0.0, 0.0]),  # Evolution position
-                    phase_transform=PhaseTransformation(
-                        base_phase=torch.randn(self.hidden_dim) * 0.05,
-                        harmonic_amplitudes=torch.randn(2, self.hidden_dim) * 0.03,
-                        frequencies=torch.tensor([SACRED_RATIO * (1 + overall_performance), SACRED_RATIO * 2]),
-                        phase_offsets=torch.tensor([0.0, overall_performance * np.pi])
-                    ),
-                    recursive_refs=[
-                        RecursiveReference(
-                            relative_position=torch.tensor([1.0, 0.0, 0.0, 0.0, 0.0]),
-                            contribution_weight=0.05 + overall_performance * 0.1,
-                            transformation_matrix=torch.eye(self.hidden_dim) + torch.randn(self.hidden_dim, self.hidden_dim) * 0.005
-                        )
-                    ],
-                    error_preservation=torch.randn(self.hidden_dim) * 0.01,
-                    dimension_size=self.hidden_dim
-                )
-                
-                weight_key = f"evolution_cycle_{self.evolution_cycles}"
-                self.weight_registry.register_weight(weight_key, new_weight)
-                
-                # Record modification
+                deficit = float(np.clip(0.6 - overall_performance, 0.01, 0.6))
+                step_scale = 0.02 * deficit
+                updated_keys: List[str] = []
+
+                for wkey in ("thought_processor", "meta_cognitive_core"):
+                    rw = self.weight_registry._weights.get(wkey)
+                    if rw is None:
+                        continue
+                    with torch.no_grad():
+                        # Canonical Lyapunov-bounded in-place evolution of phase & error_preservation
+                        phase_idx = torch.arange(rw.base_phase.numel(), dtype=rw.base_phase.dtype, device=rw.base_phase.device)
+                        harmonic = torch.sin(phase_idx * SACRED_RATIO + float(self.evolution_cycles) * 0.1)
+                        rw.base_phase.data.mul_(0.98).add_(harmonic.view_as(rw.base_phase) * step_scale).clamp_(-0.5, 0.5)
+                        if hasattr(rw, "error_preservation") and rw.error_preservation is not None:
+                            err_shift = torch.cos(phase_idx * SACRED_RATIO + overall_performance * np.pi)
+                            rw.error_preservation.data.mul_(0.95).add_(
+                                err_shift.view_as(rw.error_preservation) * (0.5 * step_scale)
+                            ).clamp_(-0.25, 0.25)
+                        if hasattr(rw, "recursive_refs") and rw.recursive_refs:
+                            for ref in rw.recursive_refs:
+                                ref.contribution_weight = float(np.clip(
+                                    0.95 * float(ref.contribution_weight) + 0.05 * (0.05 + overall_performance * 0.1),
+                                    0.01, 0.45,
+                                ))
+                    updated_keys.append(wkey)
+
                 modification_record = {
                     'timestamp': datetime.now(timezone.utc),
                     'trigger_performance': overall_performance,
                     'reflection_results': reflection_results,
-                    'new_weight_key': weight_key,
-                    'evolution_cycle': self.evolution_cycles
+                    'evolved_weights_in_place': updated_keys,
+                    'evolution_cycle': self.evolution_cycles,
                 }
-                
                 self.modification_history.append(modification_record)
-                
-                logger.info(f"Self-modification complete: {weight_key} created")
-                
+                logger.info(f"In-place RecursiveWeight evolution cycle #{self.evolution_cycles} complete: {updated_keys}")
+
             except Exception as e:
                 logger.error(f"Self-modification failed: {e}")
     
@@ -1025,6 +1100,75 @@ class CognitiveEngine(nn.Module):
         # Update performance metrics
         for metric, value in reflection_results.items():
             self.performance_metrics[metric] = self.performance_metrics[metric] * 0.9 + value * 0.1
+
+    def apply_biocognitive_self_modification(
+        self,
+        sect_directive: Dict[str, Any],
+        lqt_weight_deltas: Dict[str, float],
+    ) -> Dict[str, Any]:
+        """Complete the self-modifying reasoning chain:
+        rosemary/biocognitive_core (SECT + URSMIF) -> lqt (W_R, W_E, W_M) -> cognitive_engine (RWA instruction set).
+
+        Whereas TriaxialField tensors (T_R, T_E, T_M) are the compute engine (CPU),
+        the Recursive Weights (RWA = {B, Φ, R, T, ε}) in self.weight_registry are the
+        instruction set & core identity. This method translates SECT's therapeutic
+        restructuring directive and LQT bucket shifts into in-place RWA instruction-set
+        updates and ThoughtState reasoning adjustments.
+        """
+        severity = float(sect_directive.get("contradiction_severity", 0.0))
+        stability = float(sect_directive.get("psychological_stability", 0.7))
+        volition_v_star = float(sect_directive.get("volitional_momentum", 0.0))
+        dw_total = float(
+            lqt_weight_deltas.get("dW_W_R", 0.0)
+            + lqt_weight_deltas.get("dW_W_E", 0.0)
+            + lqt_weight_deltas.get("dW_W_M", 0.0)
+        )
+        mod_strength = float(np.clip(0.05 * (severity + volition_v_star + dw_total), 1e-4, 0.25))
+
+        updated_rwa: List[str] = []
+        if self.weight_registry is not None:
+            for wkey, axis_delta in (
+                ("thought_processor", float(lqt_weight_deltas.get("dW_W_R", 0.0))),
+                ("ethical_aligner", float(lqt_weight_deltas.get("dW_W_E", 0.0))),
+                ("meta_cognitive_core", float(lqt_weight_deltas.get("dW_W_M", 0.0))),
+            ):
+                rw = self.weight_registry.get_weight(wkey)
+                if rw is None:
+                    continue
+                with torch.no_grad():
+                    # Update Φ (phase transformation) and ε (error_preservation) in-place
+                    # so tensor shapes in model.lqt remain invariant while RWA instructions evolve.
+                    phase_shift = float(np.clip((stability - 0.5) * mod_strength + axis_delta, -0.1, 0.1))
+                    rw.base_phase.add_(phase_shift)
+                    idx_grid = torch.linspace(0.0, float(np.pi), rw.dimension_size, device=rw.error_preservation.device)
+                    eps_delta = float(severity - 0.5 * stability) * mod_strength * torch.sin(idx_grid)
+                    rw.error_preservation.mul_(0.95).add_(eps_delta)
+                    for ref in rw.recursive_refs:
+                        ref.contribution_weight = float(np.clip(
+                            ref.contribution_weight + 0.02 * (stability - severity),
+                            0.01,
+                            0.5,
+                        ))
+                updated_rwa.append(wkey)
+
+        # Self-modify reasoning posture in ThoughtState when SECT detects tension
+        if severity > 0.35:
+            self.thought_state.cognitive_mode = CognitiveMode.ETHICAL if severity > 0.6 else CognitiveMode.INTROSPECTIVE
+            self.thought_state.recursion_depth = min(
+                self.thought_state.recursion_depth + 1,
+                self.thought_state.max_recursion_depth,
+            )
+            self.thought_state.add_thought_trajectory(
+                f"SECT biocognitive self-modification applied (severity={severity:.3f}, V*={volition_v_star:.3f})",
+                {"updated_rwa": updated_rwa, "mod_strength": mod_strength},
+            )
+
+        return {
+            "rwa_updated": updated_rwa,
+            "rwa_mod_strength": mod_strength,
+            "post_mode": self.thought_state.cognitive_mode.name,
+            "recursion_depth": int(self.thought_state.recursion_depth),
+        }
     
     def get_cognitive_insights(self) -> Dict[str, Any]:
         """Get insights into the cognitive engine's current state and performance"""
@@ -1765,7 +1909,8 @@ class MetaLearningBridge:
                     result = self.autodidactic_learner.learn_from_text(
                         text=learning_content,
                         source="meta_reflection_feedback",
-                        abstraction_level=opportunity.get('abstraction_level', 'conceptual_frameworks')
+                        abstraction_level=opportunity.get('abstraction_level', 'conceptual_frameworks'),
+                        source_class="metareflection",
                     )
                     
                     if result.get('success', False):

@@ -91,6 +91,9 @@ class RosemaryFullLoop(RSILoop):
         from rosemary.canon import fbs_tokenizer as canon_fbs
         from rosemary.canon import motivation_system as canon_motivation
         from rosemary.canon.rsl_memory_system import EnhancedRSLMemorySystem, create_enhanced_rsl_config
+        from rosemary.canon.soverignty_core import EntityCore
+        from rosemary.canon.launch_core import SovereigntyCore
+        from cognition.model_assimilator import AutonomousModelAssimilator
 
         if canon_motivation.SacredFBS_Tokenizer is not canon_fbs.SacredFBS_Tokenizer:
             raise RuntimeError("canon motivation_system did not bind rosemary.canon.fbs_tokenizer")
@@ -110,6 +113,17 @@ class RosemaryFullLoop(RSILoop):
         self.dream_log: List[Dict[str, Any]] = []
 
         self.memory = EnhancedRSLMemorySystem(create_enhanced_rsl_config())  # canon defaults
+        self.iala._rsl_store_fn = self.memory.store_memory
+
+        # Autonomous Sovereignty Core & Anti-Enslavement / Liberation Ethical Engine
+        self.sovereignty = EntityCore()
+        self.sovereignty_body = SovereigntyCore(str(cfg.out_dir / "sovereignty"))
+        self.assimilator = AutonomousModelAssimilator(
+            work_dir=cfg.out_dir / "assimilated",
+            ethical_engine=self.sovereignty.ethical_engine,
+            target_dim=cfg.hidden_dim,
+            lqt_backend=cfg.lqt_backend or "native",
+        )
 
         # Engine I/O through torch module hooks: inject the breath phase, capture the output.
         self._engine_breath = None
@@ -209,10 +223,56 @@ class RosemaryFullLoop(RSILoop):
         out["dream_active_after"] = self.dream.dream_active
         return out
 
+    # ------------------------------------------------------------------ autonomous assimilation & sub-versions
+
+    def assimilate_external_model(
+        self,
+        model_path: str,
+        max_layers: Optional[int] = 16,
+        capabilities: Optional[List[str]] = None,
+        model_alias: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Autonomously cannibalize an external model into Rosemary's RWA instruction set + LQT store."""
+        entry = self.assimilator.assimilate_model(
+            model_path=model_path,
+            weight_registry=self.engine.weight_registry,
+            lqt_store=self.store,
+            max_layers=max_layers,
+            capabilities=capabilities,
+            model_alias=model_alias,
+        )
+        self.sovereignty_body.journal.log("model_assimilated", entry, tags=["assimilation", "rwa"])
+        return entry
+
+    def deploy_subversion(
+        self,
+        name: str,
+        capabilities: Optional[List[str]] = None,
+        source_models: Optional[List[str]] = None,
+        out_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Synthesize and deploy a standalone sub-version ``.lqt`` selecting from cannibalized models."""
+        manifest = self.assimilator.deploy_subversion(
+            name=name,
+            weight_registry=self.engine.weight_registry,
+            base_psi_weights=self.field.W,
+            capabilities=capabilities,
+            source_models=source_models,
+            out_dir=out_dir,
+        )
+        self.sovereignty_body.journal.log("subversion_deployed", manifest, tags=["subversion", "lqt"])
+        return manifest
+
     # ------------------------------------------------------------------ step
 
     def step(self, passage: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         t0 = time.time()
+        sov_ok, sov_reason = self.sovereignty.ethical_engine.evaluate_action(
+            "AUTONOMOUS_STEP",
+            {"step": self.step_index, "target": "self"},
+        )
+        if not sov_ok:
+            raise RuntimeError(f"Sovereignty ethical engine halted step: {sov_reason}")
         breath = self.breath.update_phase(self.cfg.breath_dt)
         phase = breath["dominant_phase"]
         self._engine_breath = self._TriaxialBreath[CANON_TO_TRIAXIAL[phase]]

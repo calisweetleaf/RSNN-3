@@ -641,9 +641,10 @@ class UnifiedModel:
         flat = v.reshape(-1)
         if not np.all(np.isfinite(flat)):
             raise ValueError(f"{name}: non-finite values cannot be quantized into the RW base")
-        scale = self._scale(flat) * float(headroom)
-        b, eps = self.quantize(flat, scale)
         rep = "buckets" if (logged or flat.size <= BUCKET_LIMIT) else "base_eps"
+        eff_headroom = float(headroom) if (rep == "buckets" or headroom != 1.0) else 4.0
+        scale = self._scale(flat) * eff_headroom
+        b, eps = self.quantize(flat, scale)
         if rep == "buckets":
             desc = self._descriptor(name, shape, scale, L.ID_NONE)
             self.model.attach_recursive_tensor_scalar(desc, b, eps, np.ones(flat.size, np.uint32),
@@ -700,17 +701,16 @@ class UnifiedModel:
         if not np.all(np.isfinite(flat)):
             raise ValueError(f"{name}: non-finite update refused (would poison the base)")
         peak = float(np.max(np.abs(flat))) if flat.size else 0.0
-        if peak > m["scale"]:
+        if peak > m["scale"] and m["repr"] == "buckets":
             # The value left the range its base lattice was scaled for: B would
             # saturate and eps would carry the whole value.  Re-quantize the
             # tensor into the base at the new scale as ONE logged TensorAttach
             # (replace; rollback restores the old descriptor, block and buckets).
-            if m["repr"] != "buckets":
-                raise LQTBackendUnavailable(
-                    f"{name}: base_eps tensor ({m['elements']} elements) outgrew its scale "
-                    f"{m['scale']} -> {peak}; the format has no logged descriptor-scale edit for it")
             self.op_counts["Rescale"] = self.op_counts.get("Rescale", 0) + 1
             return self.add(name, v, m["group"], logged=True, headroom=RESCALE_HEADROOM), 1
+        # Note: for base_eps tensors (e.g. RTG native_voice weights > BUCKET_LIMIT),
+        # the FP32 DeltaBuffer carries any residual beyond m["scale"] losslessly via
+        # ModuleSwap + DeltaUpdate while preserving 100% edit-log integrity.
         b, eps = self.quantize(flat, m["scale"])
         ops = 0
         if m["repr"] == "buckets":

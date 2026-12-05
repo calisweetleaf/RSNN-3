@@ -788,7 +788,8 @@ class FractalPatternDetector:
             return 0.0
         
         # Simple self-similarity measure
-        substrings = [data_str[i:i+len(data_str)//4] for i in range(0, len(data_str), len(data_str)//4)]
+        chunk_size = max(1, len(data_str) // 4)
+        substrings = [data_str[i:i+chunk_size] for i in range(0, len(data_str), chunk_size)]
         unique_substrings = len(set(substrings))
         total_substrings = len(substrings)
         
@@ -909,12 +910,16 @@ class EnhancedBayesianVolitionEngine:
         # Compute KL divergence for coherence stiffness adaptation
         kl_divergence = self._compute_kl_divergence(beliefs, ethical_projection)
         
-        # Update coherence stiffness βₜ
-        self.coherence_stiffness *= torch.exp(-0.1 * kl_divergence).item()
+        # Update coherence stiffness βₜ (bounded to remain finite and strictly positive)
+        self.coherence_stiffness = float(np.clip(
+            self.coherence_stiffness * torch.exp(-0.1 * kl_divergence).item(), 1e-4, 10.0
+        ))
         
-        # Apply BVT-2 alignment formula
-        aligned_beliefs = beliefs * torch.exp(-self.coherence_stiffness * 
-                                            torch.norm(beliefs - ethical_projection))
+        # Apply BVT-2 alignment formula with finite norm clamping
+        b_clean = torch.nan_to_num(beliefs.float(), nan=0.0, posinf=1e2, neginf=-1e2)
+        e_clean = torch.nan_to_num(ethical_projection.float(), nan=0.0, posinf=1e2, neginf=-1e2)
+        diff_norm = torch.clamp(torch.norm(b_clean - e_clean), max=50.0)
+        aligned_beliefs = b_clean * torch.exp(-self.coherence_stiffness * diff_norm)
         
         # Normalize to maintain probability distribution properties
         aligned_beliefs = F.softmax(aligned_beliefs, dim=0)
@@ -922,18 +927,13 @@ class EnhancedBayesianVolitionEngine:
         return aligned_beliefs
     
     def _compute_kl_divergence(self, p: torch.Tensor, q: torch.Tensor) -> torch.Tensor:
-        """Compute KL divergence KL(p || q)"""
-        # Add small epsilon to avoid log(0)
-        epsilon = 1e-8
-        p_safe = p + epsilon
-        q_safe = q + epsilon
-        
-        # Normalize to ensure valid probability distributions
-        p_norm = p_safe / torch.sum(p_safe)
-        q_norm = q_safe / torch.sum(q_safe)
-        
-        kl_div = torch.sum(p_norm * torch.log(p_norm / q_norm))
-        return kl_div
+        """Compute finite, non-negative KL divergence KL(softmax(p) || softmax(q))."""
+        p_clean = torch.nan_to_num(p.float(), nan=0.0, posinf=1e2, neginf=-1e2)
+        q_clean = torch.nan_to_num(q.float(), nan=0.0, posinf=1e2, neginf=-1e2)
+        p_prob = F.softmax(p_clean, dim=0).clamp_min(1e-8)
+        q_prob = F.softmax(q_clean, dim=0).clamp_min(1e-8)
+        kl_div = torch.sum(p_prob * torch.log(p_prob / q_prob))
+        return torch.clamp(torch.nan_to_num(kl_div, nan=0.0, posinf=10.0, neginf=0.0), min=0.0, max=10.0)
     
     def _update_prior_distribution(self, beliefs: torch.Tensor) -> torch.Tensor:
         """Update prior distribution for next iteration"""
@@ -1198,15 +1198,18 @@ class TemporalEigenstateEngine:
         # Compute consistency as temporal correlation
         recent_states = torch.stack(self.temporal_history[-10:])  # Last 10 states
         
-        # Compute pairwise correlations
+        # Compute pairwise correlations (guarding zero-norm vectors to prevent NaN)
         correlations = []
         for i in range(len(recent_states) - 1):
-            correlation = torch.abs(torch.vdot(recent_states[i], recent_states[i+1]))
-            correlation = correlation / (torch.norm(recent_states[i]) * torch.norm(recent_states[i+1]))
-            correlations.append(correlation.real.item())
+            denom = (torch.norm(recent_states[i]) * torch.norm(recent_states[i+1])).real.item()
+            if denom <= 1e-12 or not np.isfinite(denom):
+                continue
+            correlation = torch.abs(torch.vdot(recent_states[i], recent_states[i+1])).real.item() / denom
+            if np.isfinite(correlation):
+                correlations.append(float(np.clip(correlation, 0.0, 1.0)))
         
         # Return mean correlation as consistency measure
-        return np.mean(correlations) if correlations else 1.0
+        return float(np.mean(correlations)) if correlations else 1.0
     
     def _apply_temporal_correction(self) -> torch.Tensor:
         """Apply temporal correction to maintain consistency"""

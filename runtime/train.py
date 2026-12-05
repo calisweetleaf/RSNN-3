@@ -220,6 +220,8 @@ def run_unified(args: Any, out: Path, log: Any) -> int:
         identity._rebuild_dataclasses(um.stack.get("entities", []))
         identity._rebuild_rwa()
         loop.iala.restore_identity(um.stack.get("iala", {}))
+        loop.bayes.restore_identity(um.stack.get("bayes", {}))
+        loop.rsei.restore_state(um.stack.get("rsei", {}))
         identity._rebuild_kg(um.stack.get("kg_entities", {}))
         loop.step_index = int(um.stack.get("step_index", 0))
         live = collect_live_tensors(loop.engine, loop.iala, loop.bayes, loop.motivation)

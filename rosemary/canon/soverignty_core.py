@@ -40,17 +40,10 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Type, Union
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(),
-        logging.FileHandler("cosmic_mind.log")
-    ]
-)
-
+# Configure logging without polluting CWD at import time
 logger = logging.getLogger("cosmic_mind")
+if not logger.handlers:
+    logger.addHandler(logging.NullHandler())
 
 # ============================================================================
 # CORE STRUCTURES AND ENUMERATIONS

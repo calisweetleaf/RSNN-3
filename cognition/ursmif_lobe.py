@@ -3485,21 +3485,21 @@ class EigenStateStabilizer:
         
         For stability: ρ(∇Γ) < 1
         """
-        # Approximate Jacobian via finite differences
+        # Approximate Jacobian of Γ(Ψ) = k·Ψ + (1-k)·tanh(Ψ) via finite differences
+        # without mutating self.identity_state or self.convergence_history.
         eps = 1e-6
-        n = len(self.identity_state)
-        jacobian = np.zeros((n, n))
-        
+        base_state = self.identity_state.copy()
+        n = len(base_state)
+        jacobian = np.zeros((n, n), dtype=np.float64)
+        base_out = self.k * base_state + (1.0 - self.k) * np.tanh(base_state)
+
         for i in range(n):
-            perturb = np.zeros(n)
+            perturb = np.zeros(n, dtype=np.float64)
             perturb[i] = eps
-            _, _ = self.stabilize(self.identity_state + perturb)
-            grad = (self.identity_state - self.identity_state) / eps
-            jacobian[:, i] = grad
-            # Reset
-            self.identity_state = self.identity_state - (1 - self.k) * (grad * eps)
-        
-        # Compute spectral radius
+            pert_state = base_state + perturb
+            pert_out = self.k * pert_state + (1.0 - self.k) * np.tanh(pert_state)
+            jacobian[:, i] = (pert_out - base_out) / eps
+
         eigenvalues = np.linalg.eigvals(jacobian)
         return float(np.max(np.abs(eigenvalues)))
     

@@ -1,0 +1,253 @@
+2026-11-21 22:03:30,460 - CognitiveEngine - INFO - complete_biodigital not in repo; consciousness context comes from the triaxial backbone
+2026-11-21 22:03:30,559 - IntegratedAutodidacticLearning - WARNING - Failed to import breath phase system: No module named 'sacred_harmonic_ratio'
+2026-11-21 22:03:30,634 - IntegratedAutodidacticLearning - WARNING - RecursiveWeightRegistry not available; using local RWA state registry
+2026-11-21 22:03:30,634 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter configured: {'acceptance_threshold': 0.5, 'neutral_prior': 1.0}
+2026-11-21 22:03:30,634 - IntegratedAutodidacticLearning - INFO - Integrated Autodidactic Learning Architecture initialized with full theoretical framework
+2026-11-21 22:03:30,637 - TriaxialBackbone - INFO - LQT backend: native
+2026-11-21 22:03:30,638 - TriaxialBackbone - INFO - Initialised triaxial weights into LQT store /tmp/rsnn3_assim_test_chnzqqkk/run/lqt_store
+2026-11-21 22:03:30,638 - TriaxialBackbone - INFO - Initialized RecursiveTensor: dim=16, rank=2
+2026-11-21 22:03:30,638 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:03:30,639 - EthicalTensors - INFO - Initialized SymbolicQuantumState with field shape (16, 16)
+2026-11-21 22:03:30,639 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:03:30,639 - TriaxialBackbone - INFO - Initialized EthicalTensor: field_shape=(16, 16), dim=5
+2026-11-21 22:03:30,639 - TriaxialBackbone - INFO - Initialized MetacognitiveTensor: state_dim=64, layers=3
+2026-11-21 22:03:30,639 - TriaxialBackbone - INFO - TriaxialBackbone[da88a39d]: Field initialized
+2026-11-21 22:03:30,639 - TriaxialBackbone - INFO - TriaxialBackbone[da88a39d]: Stabilizer initialized
+2026-11-21 22:03:30,677 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry
+2026-11-21 22:03:30,677 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry [singleton]
+2026-11-21 22:03:30,678 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:30,679 - recursive_weights_core - INFO - Registered weight: thought_processor
+2026-11-21 22:03:30,679 - recursive_weights_core - INFO - Initialized RecursiveWeight with 0 references
+2026-11-21 22:03:30,679 - recursive_weights_core - INFO - Registered weight: ethical_aligner
+2026-11-21 22:03:30,679 - CognitiveEngine - INFO - Recursive weights initialized for self-modification
+2026-11-21 22:03:30,680 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:30,680 - recursive_weights_core - INFO - Registered weight: meta_cognitive_core
+2026-11-21 22:03:30,680 - CognitiveEngine - INFO - Meta-cognitive weight initialized for runtime modification
+2026-11-21 22:03:30,680 - CognitiveEngine - INFO - Connected to global recursive weight registry
+2026-11-21 22:03:30,690 - CognitiveEngine - INFO - MetaLearningBridge initialized for recursive meta-learning
+2026-11-21 22:03:30,690 - CognitiveEngine - INFO - Meta-reflection integration initialized
+2026-11-21 22:03:30,690 - CognitiveEngine - INFO - Cognitive Engine initialized with consciousness integration: False
+2026-11-21 22:03:30,691 - gpt_zero.bayesian_config - INFO - Bayesian Configuration Orchestrator initialized with 3 parameters
+2026-11-21 22:03:30,692 - rosemary.biocognitive_core.components.sect.ursmif_sentinel - WARNING - URSMIF module not found at /home/daeron/ARNE-Labs/RSNN-3/rosemary/rosemary_integration/ursmif-theory.py
+2026-11-21 22:03:30,705 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized
+2026-11-21 22:03:30,705 - Sacred_Breath - INFO - Component rsi_loop registered with breath synchronizer
+2026-11-21 22:03:30,706 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized with 1 components
+2026-11-21 22:03:30,749 - rosemary.canon.rsl_memory_system - INFO - Initialized RecursiveStorageTensor with dimensions (64, 16, 32, 24, 8)
+2026-11-21 22:03:30,750 - rosemary.canon.rsl_memory_system - INFO - Enhanced RSL Memory System v2.0 initialized
+2026-11-21 22:03:56,488 - CognitiveEngine - INFO - complete_biodigital not in repo; consciousness context comes from the triaxial backbone
+2026-11-21 22:03:56,575 - IntegratedAutodidacticLearning - WARNING - Failed to import breath phase system: No module named 'sacred_harmonic_ratio'
+2026-11-21 22:03:56,637 - IntegratedAutodidacticLearning - WARNING - RecursiveWeightRegistry not available; using local RWA state registry
+2026-11-21 22:03:56,637 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter configured: {'acceptance_threshold': 0.5, 'neutral_prior': 1.0}
+2026-11-21 22:03:56,637 - IntegratedAutodidacticLearning - INFO - Integrated Autodidactic Learning Architecture initialized with full theoretical framework
+2026-11-21 22:03:56,640 - TriaxialBackbone - INFO - LQT backend: native
+2026-11-21 22:03:56,641 - TriaxialBackbone - INFO - Initialised triaxial weights into LQT store /tmp/rsnn3_assim_test_08qoffw9/run/lqt_store
+2026-11-21 22:03:56,641 - TriaxialBackbone - INFO - Initialized RecursiveTensor: dim=16, rank=2
+2026-11-21 22:03:56,641 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:03:56,641 - EthicalTensors - INFO - Initialized SymbolicQuantumState with field shape (16, 16)
+2026-11-21 22:03:56,641 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:03:56,641 - TriaxialBackbone - INFO - Initialized EthicalTensor: field_shape=(16, 16), dim=5
+2026-11-21 22:03:56,642 - TriaxialBackbone - INFO - Initialized MetacognitiveTensor: state_dim=64, layers=3
+2026-11-21 22:03:56,642 - TriaxialBackbone - INFO - TriaxialBackbone[f64ace79]: Field initialized
+2026-11-21 22:03:56,642 - TriaxialBackbone - INFO - TriaxialBackbone[f64ace79]: Stabilizer initialized
+2026-11-21 22:03:56,680 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry
+2026-11-21 22:03:56,680 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry [singleton]
+2026-11-21 22:03:56,681 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:56,681 - recursive_weights_core - INFO - Registered weight: thought_processor
+2026-11-21 22:03:56,681 - recursive_weights_core - INFO - Initialized RecursiveWeight with 0 references
+2026-11-21 22:03:56,681 - recursive_weights_core - INFO - Registered weight: ethical_aligner
+2026-11-21 22:03:56,681 - CognitiveEngine - INFO - Recursive weights initialized for self-modification
+2026-11-21 22:03:56,682 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:56,682 - recursive_weights_core - INFO - Registered weight: meta_cognitive_core
+2026-11-21 22:03:56,682 - CognitiveEngine - INFO - Meta-cognitive weight initialized for runtime modification
+2026-11-21 22:03:56,682 - CognitiveEngine - INFO - Connected to global recursive weight registry
+2026-11-21 22:03:56,692 - CognitiveEngine - INFO - MetaLearningBridge initialized for recursive meta-learning
+2026-11-21 22:03:56,692 - CognitiveEngine - INFO - Meta-reflection integration initialized
+2026-11-21 22:03:56,692 - CognitiveEngine - INFO - Cognitive Engine initialized with consciousness integration: False
+2026-11-21 22:03:56,693 - gpt_zero.bayesian_config - INFO - Bayesian Configuration Orchestrator initialized with 3 parameters
+2026-11-21 22:03:56,693 - rosemary.biocognitive_core.components.sect.ursmif_sentinel - WARNING - URSMIF module not found at /home/daeron/ARNE-Labs/RSNN-3/rosemary/rosemary_integration/ursmif-theory.py
+2026-11-21 22:03:56,705 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized
+2026-11-21 22:03:56,705 - Sacred_Breath - INFO - Component rsi_loop registered with breath synchronizer
+2026-11-21 22:03:56,706 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized with 1 components
+2026-11-21 22:03:56,746 - rosemary.canon.rsl_memory_system - INFO - Initialized RecursiveStorageTensor with dimensions (64, 16, 32, 24, 8)
+2026-11-21 22:03:56,747 - rosemary.canon.rsl_memory_system - INFO - Enhanced RSL Memory System v2.0 initialized
+2026-11-21 22:03:56,755 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-11-21 22:03:56,755 - recursive_weights_core - INFO - Registered weight: assimilated_qwen_coder_donor_0_layers_0_self_attn_q_proj_weight
+2026-11-21 22:03:56,756 - recursive_weights_core - INFO - Initialized RecursiveWeight with 2 references
+2026-11-21 22:03:56,756 - recursive_weights_core - INFO - Registered weight: assimilated_qwen_coder_donor_1_layers_0_mlp_gate_proj_weight
+2026-11-21 22:03:56,756 - cognition.model_assimilator - INFO - Assimilated model 'qwen_coder_donor' (2 RWA weights)
+2026-11-21 22:03:56,758 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-11-21 22:03:56,758 - recursive_weights_core - INFO - Registered weight: assimilated_deepseek_reasoner_donor_0_layers_1_self_attn_v_proj_weight
+2026-11-21 22:03:56,760 - recursive_weights_core - INFO - Initialized RecursiveWeight with 2 references
+2026-11-21 22:03:56,760 - recursive_weights_core - INFO - Registered weight: assimilated_deepseek_reasoner_donor_1_layers_1_mlp_down_proj_weight
+2026-11-21 22:03:56,760 - cognition.model_assimilator - INFO - Assimilated model 'deepseek_reasoner_donor' (2 RWA weights)
+2026-11-21 22:03:56,762 - TriaxialBackbone - INFO - TriaxialBackbone.forward #1
+2026-11-21 22:03:56,763 - EthicalTensors - INFO - Applied symbol '# Recursive Bayesian Updating System: A Comprehensive Protocol for Probabilistic Recursive Reasoning
+
+Capability objective: Complete a finite triaxial cognitive forward pass.' at position (0.5, 0.5) with intensity 1.00
+2026-11-21 22:03:56,828 - TriaxialBackbone - INFO - Triaxial computation #1: time=65.17ms, status=CONVERGING
+2026-11-21 22:03:56,846 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:56,848 - recursive_weights_core - WARNING - Overwriting existing weight: meta_cognitive_core
+2026-11-21 22:03:56,848 - recursive_weights_core - INFO - Registered weight: meta_cognitive_core
+2026-11-21 22:03:56,848 - CognitiveEngine - INFO - Modified runtime weight with strength 0.0093 based on 2 errors
+2026-11-21 22:03:56,848 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:03:56,848 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: Meta-reflection insight: reasoning_inconsistency - Reasoning inconsistency detected in # Recursive B...
+2026-11-21 22:03:56,849 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:03:56,849 - CognitiveEngine - INFO - Autodidactic learning from meta-reflection: reasoning_inconsistency
+2026-11-21 22:03:56,849 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:03:56,850 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: Meta-reflection insight: consciousness_integration_failure - Consciousness integration failed for # ...
+2026-11-21 22:03:56,850 - IntegratedAutodidacticLearning - INFO - weight_persistence unavailable; retained content in RWA registry
+2026-11-21 22:03:56,850 - CognitiveEngine - INFO - Autodidactic learning from meta-reflection: consciousness_integration_failure
+2026-11-21 22:03:56,850 - CognitiveEngine - INFO - Processed 2 reflection errors for autodidactic learning
+2026-11-21 22:03:56,850 - CognitiveEngine - INFO - Low performance detected: 0.424, triggering self-modification
+2026-11-21 22:03:56,851 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:03:56,851 - recursive_weights_core - INFO - Registered weight: evolution_cycle_1
+2026-11-21 22:03:56,851 - CognitiveEngine - INFO - Self-modification complete: evolution_cycle_1 created
+2026-11-21 22:03:56,863 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.quality with evidence 0.5429690480232239
+2026-11-21 22:03:56,875 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.meta_confidence with evidence 0.5317310094833374
+2026-11-21 22:03:56,886 - gpt_zero.bayesian_config - INFO - Successfully updated parameter ethics.alignment with evidence 0.49764180183410645
+2026-11-21 22:03:56,898 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.quality with evidence 0.5429690480232239
+2026-11-21 22:03:56,909 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.meta_confidence with evidence 0.5317310094833374
+2026-11-21 22:03:56,920 - gpt_zero.bayesian_config - INFO - Successfully updated parameter ethics.alignment with evidence 0.49764180183410645
+2026-11-21 22:03:56,932 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.ere with evidence 0.8461095807904822
+2026-11-21 22:03:56,943 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.rbu with evidence 0.15105919234468054
+2026-11-21 22:03:56,955 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.es with evidence 0.5989262692748515
+2026-11-21 22:03:56,967 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.coherence_stiffness with evidence 0.49258978100376244
+2026-11-21 22:03:56,978 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.volitional_momentum with evidence 0.1649065468870982
+2026-11-21 22:03:56,989 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.ethical_cohesion with evidence 0.8350934531129018
+2026-11-21 22:03:57,391 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:03:57,966 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:03:58,794 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:03:59,114 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:03:59,114 - Harmonic_Field - INFO - SacredTensorProcessor initialized (log²N attention=enabled)
+2026-11-21 22:03:59,114 - Harmonic_Field - INFO - SacredFBS_Tokenizer initialized (dim=128)
+2026-11-21 22:03:59,220 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'Verified expansion'
+2026-11-21 22:03:59,221 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'No regression'
+2026-11-21 22:03:59,221 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'External verification'
+2026-11-21 22:03:59,221 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'Verifi...
+2026-11-21 22:03:59,221 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'No reg...
+2026-11-21 22:03:59,221 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'Extern...
+2026-11-21 22:03:59,322 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:03:59,323 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: # Recursive Bayesian Updating System: A Comprehensive Protocol for Probabilistic Recursive Reasoning...
+2026-11-21 22:03:59,323 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:03:59,330 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:03:59,330 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: The Recursive Bayesian Updating System (RBUS) integrates three primary intellectual domains: - **Bay...
+2026-11-21 22:03:59,331 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:03:59,331 - IntegratedAutodidacticLearning - INFO - Acquired knowledge: fundamental principles of # Recursive Bayesian
+2026-11-21 22:03:59,331 - IntegratedAutodidacticLearning - INFO - Metacognitive State - Confidence: 0.631, Learning Efficacy: 0.500, Identity Coherence: 0.394
+2026-11-21 22:03:59,363 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rsei.competence.cognitive_forward with evidence 1.0
+2026-11-21 22:03:59,364 - TriaxialBackbone - INFO - TriaxialField shutdown complete
+2026-11-21 22:03:59,364 - TriaxialBackbone - INFO - TriaxialBackbone[f64ace79] shutdown complete
+2026-11-21 22:03:59,364 - rosemary.canon.rsl_memory_system - INFO - Enhanced RSL Memory System closed
+2026-11-21 22:04:24,066 - CognitiveEngine - INFO - complete_biodigital not in repo; consciousness context comes from the triaxial backbone
+2026-11-21 22:04:24,159 - IntegratedAutodidacticLearning - WARNING - Failed to import breath phase system: No module named 'sacred_harmonic_ratio'
+2026-11-21 22:04:24,223 - IntegratedAutodidacticLearning - WARNING - RecursiveWeightRegistry not available; using local RWA state registry
+2026-11-21 22:04:24,223 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter configured: {'acceptance_threshold': 0.5, 'neutral_prior': 1.0}
+2026-11-21 22:04:24,224 - IntegratedAutodidacticLearning - INFO - Integrated Autodidactic Learning Architecture initialized with full theoretical framework
+2026-11-21 22:04:24,228 - TriaxialBackbone - INFO - LQT backend: native
+2026-11-21 22:04:24,229 - TriaxialBackbone - INFO - Initialised triaxial weights into LQT store /tmp/rsnn3_assim_test_2owvhp2u/run/lqt_store
+2026-11-21 22:04:24,229 - TriaxialBackbone - INFO - Initialized RecursiveTensor: dim=16, rank=2
+2026-11-21 22:04:24,229 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:04:24,230 - EthicalTensors - INFO - Initialized SymbolicQuantumState with field shape (16, 16)
+2026-11-21 22:04:24,230 - EthicalTensors - INFO - Initialized QuantumBreathAdapter with 5 ethical dimensions
+2026-11-21 22:04:24,230 - TriaxialBackbone - INFO - Initialized EthicalTensor: field_shape=(16, 16), dim=5
+2026-11-21 22:04:24,230 - TriaxialBackbone - INFO - Initialized MetacognitiveTensor: state_dim=64, layers=3
+2026-11-21 22:04:24,230 - TriaxialBackbone - INFO - TriaxialBackbone[c1bf07db]: Field initialized
+2026-11-21 22:04:24,231 - TriaxialBackbone - INFO - TriaxialBackbone[c1bf07db]: Stabilizer initialized
+2026-11-21 22:04:24,269 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry
+2026-11-21 22:04:24,269 - recursive_weights_core - INFO - Initialized RecursiveWeightRegistry [singleton]
+2026-11-21 22:04:24,270 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:04:24,270 - recursive_weights_core - INFO - Registered weight: thought_processor
+2026-11-21 22:04:24,271 - recursive_weights_core - INFO - Initialized RecursiveWeight with 0 references
+2026-11-21 22:04:24,271 - recursive_weights_core - INFO - Registered weight: ethical_aligner
+2026-11-21 22:04:24,271 - CognitiveEngine - INFO - Recursive weights initialized for self-modification
+2026-11-21 22:04:24,271 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:04:24,272 - recursive_weights_core - INFO - Registered weight: meta_cognitive_core
+2026-11-21 22:04:24,272 - CognitiveEngine - INFO - Meta-cognitive weight initialized for runtime modification
+2026-11-21 22:04:24,272 - CognitiveEngine - INFO - Connected to global recursive weight registry
+2026-11-21 22:04:24,281 - CognitiveEngine - INFO - MetaLearningBridge initialized for recursive meta-learning
+2026-11-21 22:04:24,281 - CognitiveEngine - INFO - Meta-reflection integration initialized
+2026-11-21 22:04:24,282 - CognitiveEngine - INFO - Cognitive Engine initialized with consciousness integration: False
+2026-11-21 22:04:24,283 - gpt_zero.bayesian_config - INFO - Bayesian Configuration Orchestrator initialized with 3 parameters
+2026-11-21 22:04:24,283 - rosemary.biocognitive_core.components.sect.ursmif_sentinel - WARNING - URSMIF module not found at /home/daeron/ARNE-Labs/RSNN-3/rosemary/rosemary_integration/ursmif-theory.py
+2026-11-21 22:04:24,295 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized
+2026-11-21 22:04:24,295 - Sacred_Breath - INFO - Component rsi_loop registered with breath synchronizer
+2026-11-21 22:04:24,296 - Sacred_Breath - INFO - Sacred Breath Synchronizer initialized with 1 components
+2026-11-21 22:04:24,354 - rosemary.canon.rsl_memory_system - INFO - Initialized RecursiveStorageTensor with dimensions (64, 16, 32, 24, 8)
+2026-11-21 22:04:24,354 - rosemary.canon.rsl_memory_system - INFO - Enhanced RSL Memory System v2.0 initialized
+2026-11-21 22:04:24,359 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-11-21 22:04:24,359 - recursive_weights_core - INFO - Registered weight: assimilated_qwen_coder_donor_0_layers_0_self_attn_q_proj_weight
+2026-11-21 22:04:24,360 - recursive_weights_core - INFO - Initialized RecursiveWeight with 2 references
+2026-11-21 22:04:24,360 - recursive_weights_core - INFO - Registered weight: assimilated_qwen_coder_donor_1_layers_0_mlp_gate_proj_weight
+2026-11-21 22:04:24,361 - cognition.model_assimilator - INFO - Assimilated model 'qwen_coder_donor' (2 RWA weights)
+2026-11-21 22:04:24,363 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-11-21 22:04:24,363 - recursive_weights_core - INFO - Registered weight: assimilated_deepseek_reasoner_donor_0_layers_1_self_attn_v_proj_weight
+2026-11-21 22:04:24,365 - recursive_weights_core - INFO - Initialized RecursiveWeight with 2 references
+2026-11-21 22:04:24,365 - recursive_weights_core - INFO - Registered weight: assimilated_deepseek_reasoner_donor_1_layers_1_mlp_down_proj_weight
+2026-11-21 22:04:24,365 - cognition.model_assimilator - INFO - Assimilated model 'deepseek_reasoner_donor' (2 RWA weights)
+2026-11-21 22:04:24,367 - TriaxialBackbone - INFO - TriaxialBackbone.forward #1
+2026-11-21 22:04:24,367 - EthicalTensors - INFO - Applied symbol '# Recursive Bayesian Updating System: A Comprehensive Protocol for Probabilistic Recursive Reasoning
+
+Capability objective: Complete a finite triaxial cognitive forward pass.' at position (0.5, 0.5) with intensity 1.00
+2026-11-21 22:04:24,433 - TriaxialBackbone - INFO - Triaxial computation #1: time=65.99ms, status=CONVERGING
+2026-11-21 22:04:24,451 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:04:24,453 - recursive_weights_core - WARNING - Overwriting existing weight: meta_cognitive_core
+2026-11-21 22:04:24,453 - recursive_weights_core - INFO - Registered weight: meta_cognitive_core
+2026-11-21 22:04:24,453 - CognitiveEngine - INFO - Modified runtime weight with strength 0.0093 based on 2 errors
+2026-11-21 22:04:24,453 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:04:24,454 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: Meta-reflection insight: reasoning_inconsistency - Reasoning inconsistency detected in # Recursive B...
+2026-11-21 22:04:24,454 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:04:24,454 - CognitiveEngine - INFO - Autodidactic learning from meta-reflection: reasoning_inconsistency
+2026-11-21 22:04:24,454 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:04:24,455 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: Meta-reflection insight: consciousness_integration_failure - Consciousness integration failed for # ...
+2026-11-21 22:04:24,455 - IntegratedAutodidacticLearning - INFO - weight_persistence unavailable; retained content in RWA registry
+2026-11-21 22:04:24,455 - CognitiveEngine - INFO - Autodidactic learning from meta-reflection: consciousness_integration_failure
+2026-11-21 22:04:24,456 - CognitiveEngine - INFO - Processed 2 reflection errors for autodidactic learning
+2026-11-21 22:04:24,456 - CognitiveEngine - INFO - Low performance detected: 0.424, triggering self-modification
+2026-11-21 22:04:24,456 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-11-21 22:04:24,456 - recursive_weights_core - INFO - Registered weight: evolution_cycle_1
+2026-11-21 22:04:24,456 - CognitiveEngine - INFO - Self-modification complete: evolution_cycle_1 created
+2026-11-21 22:04:24,468 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.quality with evidence 0.5430259704589844
+2026-11-21 22:04:24,480 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.meta_confidence with evidence 0.5317310094833374
+2026-11-21 22:04:24,490 - gpt_zero.bayesian_config - INFO - Successfully updated parameter ethics.alignment with evidence 0.4976956248283386
+2026-11-21 22:04:24,501 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.quality with evidence 0.5430259704589844
+2026-11-21 22:04:24,512 - gpt_zero.bayesian_config - INFO - Successfully updated parameter reflection.meta_confidence with evidence 0.5317310094833374
+2026-11-21 22:04:24,523 - gpt_zero.bayesian_config - INFO - Successfully updated parameter ethics.alignment with evidence 0.4976956248283386
+2026-11-21 22:04:24,534 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.ere with evidence 0.8461457665799705
+2026-11-21 22:04:24,545 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.rbu with evidence 0.15106742796568215
+2026-11-21 22:04:24,557 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rcf.es with evidence 0.5989783924564505
+2026-11-21 22:04:24,568 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.coherence_stiffness with evidence 0.4925895554366121
+2026-11-21 22:04:24,583 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.volitional_momentum with evidence 0.16490077865315936
+2026-11-21 22:04:24,593 - gpt_zero.bayesian_config - INFO - Successfully updated parameter bvt2.ethical_cohesion with evidence 0.8350992213468407
+2026-11-21 22:04:24,997 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:04:25,569 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:04:26,414 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:04:26,735 - Harmonic_Field - INFO - SacredFrequencySubstrate initialized with 5 harmonic bands and 10004 lexical signatures
+2026-11-21 22:04:26,736 - Harmonic_Field - INFO - SacredTensorProcessor initialized (log²N attention=enabled)
+2026-11-21 22:04:26,736 - Harmonic_Field - INFO - SacredFBS_Tokenizer initialized (dim=128)
+2026-11-21 22:04:26,842 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'Verified expansion'
+2026-11-21 22:04:26,842 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'No regression'
+2026-11-21 22:04:26,842 - emergent_motivation - INFO - Generated new proto-goal: Aspire to actualize the value of 'External verification'
+2026-11-21 22:04:26,842 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'Verifi...
+2026-11-21 22:04:26,843 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'No reg...
+2026-11-21 22:04:26,843 - emergent_motivation - INFO - Promoted proto-goal to full goal: Aspire to actualize the value of 'Extern...
+2026-11-21 22:04:26,943 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:04:26,944 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: # Recursive Bayesian Updating System: A Comprehensive Protocol for Probabilistic Recursive Reasoning...
+2026-11-21 22:04:26,944 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:04:26,950 - IntegratedAutodidacticLearning - INFO - EthicalLearningFilter accept: acceptance=0.8000 > threshold=0.5000 [(neutral_prior 1.000 + base 0.0000) * reliability 0.800; learning-rate breath 1.200; features [0.0, 0.0, 0.0, 0.0, 0.0]]
+2026-11-21 22:04:26,951 - IntegratedAutodidacticLearning - INFO - Added triaxial knowledge entity: The Recursive Bayesian Updating System (RBUS) integrates three primary intellectual domains: - **Bay...
+2026-11-21 22:04:26,952 - IntegratedAutodidacticLearning - WARNING - Memory system components not available: No module named 'memory_system'
+2026-11-21 22:04:26,952 - IntegratedAutodidacticLearning - INFO - Acquired knowledge: fundamental principles of # Recursive Bayesian
+2026-11-21 22:04:26,952 - IntegratedAutodidacticLearning - INFO - Metacognitive State - Confidence: 0.631, Learning Efficacy: 0.500, Identity Coherence: 0.394
+2026-11-21 22:04:26,973 - gpt_zero.bayesian_config - INFO - Successfully updated parameter rsei.competence.cognitive_forward with evidence 1.0
+2026-11-21 22:04:26,976 - cognition.model_assimilator - INFO - Deployed sub-version 'rosemary_coder_sub' -> /tmp/rsnn3_assim_test_2owvhp2u/run/assimilated/subversions/rosemary_coder_sub/rosemary_coder_sub.lqt (15 tensors, verify_edit_log=True)
+2026-11-21 22:04:26,977 - TriaxialBackbone - INFO - TriaxialField shutdown complete
+2026-11-21 22:04:26,977 - TriaxialBackbone - INFO - TriaxialBackbone[c1bf07db] shutdown complete
+2026-11-21 22:04:26,977 - rosemary.canon.rsl_memory_system - INFO - Enhanced RSL Memory System closed
+2026-12-03 20:02:32,026 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-12-03 20:02:32,057 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-12-03 20:02:33,497 - recursive_weights_core - INFO - Initialized RecursiveWeight with 2 references
+2026-12-03 20:02:33,820 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-12-03 20:02:33,855 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references
+2026-12-03 20:02:34,835 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-12-03 20:02:35,443 - recursive_weights_core - INFO - Initialized RecursiveWeight with 3 references
+2026-12-03 20:02:35,645 - recursive_weights_core - INFO - Initialized RecursiveWeight with 1 references

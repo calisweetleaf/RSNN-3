@@ -150,7 +150,9 @@ class RSILoop:
         # Imports are local so `import runtime.loop` stays cheap and side-effect free.
         from cognition.cognitive_engine import CognitiveEngine, OutputModality
         from cognition.triaxial_backbone import TriaxialConfig
-        from rosemary.biocognitive_core.components.sect.agent import CognitiveState
+        from rosemary.biocognitive_core.components.sect.agent import (
+            CognitiveState, CognitiveTherapist, PsychologicalModel,
+        )
         from rosemary.biocognitive_core.components.sect.ursmif_sentinel import URSMIFContradictionSentinel
         from rosemary.infrastructure.ethical_tensor import (
             analyze_ethical_distribution, apply_ethical_force, create_ethical_tensor)
@@ -196,6 +198,9 @@ class RSILoop:
             max_recursion_depth=cfg.bayes_max_depth,
         )
         self.sentinel = URSMIFContradictionSentinel()
+        self.therapist = CognitiveTherapist(alignment_score=0.9, alignment_threshold=0.7)
+        self.psych_model = PsychologicalModel(baseline_stability=0.75)
+        self._prev_cognitive_state = None
         self.motivation = EmergentMotivationSystem()
         self.rsei = RSNN3CapabilitySystem(self.bayes, self.motivation, seed=cfg.seed)
         self._rsei_full_runtime = False
@@ -285,19 +290,53 @@ class RSILoop:
         meta_conf = float(meta.get("meta_confidence", 0.0))
         evidence = {"quality": quality, "ethical_alignment": ethical_alignment, "meta_confidence": meta_conf}
 
-        # 2. meta reflection vs beliefs through the SECT sentinel
+        # 2. meta reflection vs beliefs through rosemary/biocognitive_core (SECT + URSMIF sentinel)
         prior = {k: self._belief_mean(v) for k, v in BELIEF_KEYS.items()}
         cstate = self._CognitiveState(
             belief_confidence={k: prior[k] for k in BELIEF_KEYS},
             goal_alignment={k: evidence[k] for k in BELIEF_KEYS},
             attention_focus=[passage["source"]],
+            self_awareness_level=float(st.integrated_vector[2]),
         )
         signal = self.sentinel.analyze_state(cstate)
         severity = float(signal.severity) if signal is not None else 0.0
+        state_diff = cstate.differential(self._prev_cognitive_state) if self._prev_cognitive_state is not None else None
+        self._prev_cognitive_state = cstate
+        self.psych_model.update_emotional_state(
+            valence=float(np.clip(2.0 * (quality - prior["quality"]), -1.0, 1.0)),
+            arousal=float(np.clip(severity, 0.0, 1.0)),
+            dominance=float(np.clip(ethical_alignment, -1.0, 1.0)),
+        )
+        self.psych_model.update_cognitive_state(
+            attention=float(np.clip(quality, 0.0, 1.0)),
+            working_memory=float(np.clip(meta_conf, 0.0, 1.0)),
+            executive_function=float(np.clip(1.0 - severity, 0.0, 1.0)),
+        )
+        self.therapist.model.alignment_score = float(np.clip(0.5 * ethical_alignment + 0.5 * (1.0 - severity), 0.0, 1.0))
+        sect_aligned = bool(self.therapist.alignment_engine.verify_alignment(self.therapist.model))
 
-        # 3. Bayesian update
+        # 3. Bayesian updating + BVT-2 liquid volitional parameters
         bayes_ok = {k: bool(self.bayes.update_parameter_with_evidence(v, float(np.clip(evidence[k], 0.0, 1.0))))
                     for k, v in BELIEF_KEYS.items()}
+        rcf_core_diag = (st.fiber_bundle_state or {}).get("rcf_core", {})
+        bvt2_summary = self.bayes.bvt2_volitional_update(
+            evidence_map={
+                BELIEF_KEYS["quality"]: quality,
+                BELIEF_KEYS["meta_confidence"]: meta_conf,
+                BELIEF_KEYS["ethical_alignment"]: ethical_alignment,
+                "rcf.ere": float(st.integrated_vector[0]),
+                "rcf.rbu": float(st.integrated_vector[1]),
+                "rcf.es": float(st.integrated_vector[2]),
+            },
+            ethical_projection_map={
+                BELIEF_KEYS["quality"]: float(st.integrated_vector[0]),
+                BELIEF_KEYS["meta_confidence"]: float(st.integrated_vector[2]),
+                BELIEF_KEYS["ethical_alignment"]: float(st.integrated_vector[0]),
+                "rcf.ere": float(rcf_core_diag.get("resolved_ere", st.integrated_vector[0])),
+                "rcf.rbu": float(rcf_core_diag.get("resolved_rbu", st.integrated_vector[1])),
+                "rcf.es": float(rcf_core_diag.get("resolved_es", st.integrated_vector[2])),
+            },
+        )
         posterior = {k: self._belief_mean(v) for k, v in BELIEF_KEYS.items()}
         advantage = quality - prior["quality"]
 
@@ -319,14 +358,25 @@ class RSILoop:
         learn = self.iala.learn_from_text(text, source=passage["source"])
         cycle = self.iala.run_training_cycle(getattr(self, '_iala_phase', None))
 
-        # 6. LQT self-modification (ethically modulated)
+        # 6. Self-modifying chain: rosemary/biocognitive_core -> lqt -> cognition/cognitive_engine.py
         features = self.iala.ethical_filter._extract_ethical_features(text)
         e_tensor = self._ethical_tensor(features)
         psi = np.asarray(st.psi_vector, dtype=np.float64)
         psi_eth = self._apply_ethical_force(psi, e_tensor, coupling_constant=self.cfg.ethical_coupling)
-        scale = self.cfg.eta * drive * (1.0 - severity) * advantage
+        volition_boost = 1.0 + 0.25 * float(bvt2_summary["volitional_momentum_v_star"])
+        scale = self.cfg.eta * drive * (1.0 - severity) * advantage * volition_boost
         mods = self._self_modify(np.asarray(psi_eth, dtype=np.float32),
                                  np.asarray(st.unified_state, dtype=np.float32), scale)
+        sect_directive = {
+            "contradiction_severity": severity,
+            "psychological_stability": float(self.psych_model.stability_score),
+            "sect_aligned": sect_aligned,
+            "volitional_momentum": float(bvt2_summary["volitional_momentum_v_star"]),
+            "coherence_stiffness_beta": float(bvt2_summary["coherence_stiffness_beta"]),
+            "self_awareness_delta": float(state_diff.self_awareness_delta) if state_diff is not None else 0.0,
+        }
+        self.psych_model.record_intervention("biocognitive_lqt_rwa_self_mod", sect_directive)
+        rwa_self_mod = self.engine.apply_biocognitive_self_modification(sect_directive, mods)
 
         status = self.iala.get_learning_status()
         mstate = self.motivation.get_current_motivation_state()
@@ -351,6 +401,8 @@ class RSILoop:
             "decoherence": st.stability_metrics.get("decoherence_severity"),
             "lqt_backend": st.stability_metrics.get("lqt_backend"),
             "belief_prior": prior, "belief_posterior": posterior, "bayes_update_ok": bayes_ok,
+            "bvt2_volition": bvt2_summary,
+            "rwa_self_mod": rwa_self_mod,
             "advantage": advantage,
             "contradiction_severity": severity,
             "contradictions": list(signal.contradictions) if signal is not None else [],

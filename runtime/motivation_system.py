@@ -44,12 +44,15 @@ def _stable_seed(text: str) -> int:
     """
     return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:4], "little")
 try:
-    from .fbs_tokenizer import SacredFBS_Tokenizer
+    from rosemary.canon.fbs_tokenizer import SacredFBS_Tokenizer
 except ImportError:
     try:
-        from companion.fbs_tokenizer import SacredFBS_Tokenizer
+        from .fbs_tokenizer import SacredFBS_Tokenizer
     except ImportError:
-        SacredFBS_Tokenizer = None
+        try:
+            from companion.fbs_tokenizer import SacredFBS_Tokenizer
+        except ImportError:
+            SacredFBS_Tokenizer = None
 
 # Logging is configured by the entry point (runtime/train.py), not at import.
 logger = logging.getLogger('emergent_motivation')

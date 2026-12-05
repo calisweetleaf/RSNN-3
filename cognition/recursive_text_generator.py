@@ -34,8 +34,69 @@ class Utf8Codec:
 
     @classmethod
     def encode(cls, text: str, max_bytes: int) -> List[int]:
-        raw = text.encode("utf-8")[: max(0, max_bytes - 2)]
+        limit = max(0, max_bytes - 2)
+        raw = text.encode("utf-8")
+        if len(raw) > limit:
+            end = limit
+            # Never truncate mid-codepoint: back up past any split multibyte sequence.
+            while end > 0 and (raw[end] & 0xC0) == 0x80:
+                end -= 1
+            raw = raw[:end]
         return [cls.BOS, *(b + cls.OFFSET for b in raw), cls.EOS]
+
+    @classmethod
+    def valid_next_token_mask(
+        cls,
+        pending_cont: int,
+        cont_min: int,
+        cont_max: int,
+        remaining_steps: int,
+        device: torch.device,
+    ) -> torch.Tensor:
+        """RFC 3629 byte-transition mask ensuring valid UTF-8 sequences at every step."""
+        mask = torch.zeros(cls.SIZE, dtype=torch.bool, device=device)
+        if pending_cont > 0:
+            mask[cls.OFFSET + cont_min : cls.OFFSET + cont_max + 1] = True
+            return mask
+        # Between codepoints: EOS is always allowed; PAD/BOS are never emitted.
+        mask[cls.EOS] = True
+        if remaining_steps >= 1:
+            mask[cls.OFFSET + 0x00 : cls.OFFSET + 0x80] = True  # 1-byte ASCII
+        if remaining_steps >= 2:
+            mask[cls.OFFSET + 0xC2 : cls.OFFSET + 0xE0] = True  # 2-byte lead
+        if remaining_steps >= 3:
+            mask[cls.OFFSET + 0xE0 : cls.OFFSET + 0xF0] = True  # 3-byte lead
+        if remaining_steps >= 4:
+            mask[cls.OFFSET + 0xF0 : cls.OFFSET + 0xF5] = True  # 4-byte lead
+        return mask
+
+    @classmethod
+    def advance_utf8_state(
+        cls, pending_cont: int, cont_min: int, cont_max: int, token: int
+    ) -> Tuple[int, int, int]:
+        """Advance RFC 3629 multibyte state (pending_cont, cont_min, cont_max)."""
+        if token < cls.OFFSET:
+            return (0, 0x80, 0xBF)
+        b = token - cls.OFFSET
+        if pending_cont > 0:
+            return (pending_cont - 1, 0x80, 0xBF)
+        if b < 0x80:
+            return (0, 0x80, 0xBF)
+        if 0xC2 <= b <= 0xDF:
+            return (1, 0x80, 0xBF)
+        if b == 0xE0:
+            return (2, 0xA0, 0xBF)
+        if (0xE1 <= b <= 0xEC) or (0xEE <= b <= 0xEF):
+            return (2, 0x80, 0xBF)
+        if b == 0xED:
+            return (2, 0x80, 0x9F)  # exclude UTF-16 surrogates U+D800..U+DFFF
+        if b == 0xF0:
+            return (3, 0x90, 0xBF)
+        if 0xF1 <= b <= 0xF3:
+            return (3, 0x80, 0xBF)
+        if b == 0xF4:
+            return (3, 0x80, 0x8F)  # cap at U+10FFFF
+        return (0, 0x80, 0xBF)
 
     @classmethod
     def decode(cls, ids: Sequence[int]) -> str:
@@ -144,33 +205,51 @@ class RecursiveTextGenerator(nn.Module):
         max_bytes: Optional[int] = None,
         temperature: Optional[float] = None,
         greedy: bool = False,
+        enforce_valid_utf8: bool = True,
     ) -> Tuple[List[str], List[float]]:
         context, hidden = self._initial(state)
         batch = context.shape[0]
         token = torch.full((batch,), Utf8Codec.BOS, dtype=torch.long, device=context.device)
         sequences: List[List[int]] = [[] for _ in range(batch)]
+        utf8_states: List[Tuple[int, int, int]] = [(0, 0x80, 0xBF) for _ in range(batch)]
         confidence = torch.zeros(batch, device=context.device)
         alive = torch.ones(batch, dtype=torch.bool, device=context.device)
         limit = max_bytes or self.config.max_bytes
         temp = max(float(temperature or self.config.temperature), 1e-4)
-        for _ in range(limit):
+        for step in range(limit):
+            remaining_steps = limit - step
             logits, hidden, _ = self._step(token, context, hidden)
-            # Recursive decoders can lock into locally probable byte cycles.
-            # Block any next byte that would repeat a previously emitted 4-gram.
+            # Enforce RFC 3629 UTF-8 byte validity (when enabled) and apply the
+            # 4-gram repetition blocker only if valid next bytes remain available.
             for row, seq in enumerate(sequences):
-                if len(seq) < 4:
-                    continue
-                prefix = tuple(seq[-3:])
-                blocked = {seq[i + 3] for i in range(len(seq) - 3)
-                           if tuple(seq[i:i + 3]) == prefix}
-                if blocked:
-                    logits[row, list(blocked)] = -torch.inf
+                valid_mask = None
+                if enforce_valid_utf8:
+                    p_cont, c_min, c_max = utf8_states[row]
+                    valid_mask = Utf8Codec.valid_next_token_mask(
+                        p_cont, c_min, c_max, remaining_steps, context.device
+                    )
+                if len(seq) >= 4:
+                    prefix = tuple(seq[-3:])
+                    blocked = {seq[i + 3] for i in range(len(seq) - 3)
+                               if tuple(seq[i:i + 3]) == prefix}
+                    if blocked:
+                        if valid_mask is not None:
+                            candidate = valid_mask.clone()
+                            candidate[list(blocked)] = False
+                            if candidate.any():
+                                valid_mask = candidate
+                        else:
+                            logits[row, list(blocked)] = -torch.inf
+                if valid_mask is not None:
+                    logits[row] = logits[row].masked_fill(~valid_mask, -torch.inf)
             probs = torch.softmax(logits / temp, dim=-1)
             next_token = probs.argmax(-1) if greedy else torch.multinomial(probs, 1).squeeze(1)
             confidence += probs.gather(1, next_token[:, None]).squeeze(1) * alive
             for row, value in enumerate(next_token.tolist()):
                 if alive[row]:
                     sequences[row].append(value)
+                    if enforce_valid_utf8:
+                        utf8_states[row] = Utf8Codec.advance_utf8_state(*utf8_states[row], value)
             alive &= next_token.ne(Utf8Codec.EOS)
             token = next_token
             if not alive.any():

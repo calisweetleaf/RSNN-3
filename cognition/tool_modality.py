@@ -48,13 +48,26 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .neural_config import AeronRMSNorm, NeuralNetConfig
-from .transformer_backbone import (
-    CanonicalBackboneDecoder,
-    CanonicalBackboneEncoder,
-    MultiHeadAttention,
-    NeuralMemoryNetwork,
-)
+try:
+    from .neural_config import AeronRMSNorm, NeuralNetConfig
+    from .transformer_backbone import (
+        CanonicalBackboneDecoder,
+        CanonicalBackboneEncoder,
+        MultiHeadAttention,
+        NeuralMemoryNetwork,
+    )
+except ImportError:
+    import sys as _sys
+    _muaddib_root = Path("/home/daeron/ARNE-Labs/muaddib-lab")
+    if _muaddib_root.is_dir() and str(_muaddib_root) not in _sys.path:
+        _sys.path.insert(0, str(_muaddib_root))
+    from muadib.neural_config import AeronRMSNorm, NeuralNetConfig
+    from muadib.transformer_backbone import (
+        CanonicalBackboneDecoder,
+        CanonicalBackboneEncoder,
+        MultiHeadAttention,
+        NeuralMemoryNetwork,
+    )
 
 logger = logging.getLogger(__name__)
 

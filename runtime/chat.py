@@ -70,11 +70,12 @@ BANNER_SOURCE = (
     "weights but cannot write knowledge, memory, beliefs, or reasoning state.")
 
 RE_EVOLUTION = re.compile(r"^engine\.weight_registry\._weights\['(evolution_cycle_(\d+))'\]\.")
+RE_ASSIMILATED = re.compile(r"^engine\.weight_registry\._weights\['(assimilated_[^']+)'\]\.")
 RE_RWA = re.compile(r"^engine\.autodidactic_learner\.rwa_store\['(rw_content_[0-9a-f]+)'\]\.")
 KG_ENTITY_FIELDS = ("content_hash", "content_text", "source_url", "timestamp", "ethical_vector",
                     "ethical_archetype", "ethical_coherence", "reliability_score", "contradiction_level",
                     "integration_difficulty", "abstraction_level", "abstraction_rank", "coherence_scores",
-                    "application_count", "synthesis_count")
+                    "application_count", "synthesis_count", "source_class", "synthesis_depth", "source_lineage")
 
 
 def _quiet_logs() -> None:
@@ -102,6 +103,7 @@ class StackIdentity:
         self.np, self.loop, self.um, self.cfg = np, loop, um, cfg
         self.chat_meta = {}
         self.rsl_records = []
+        self.voice_replay = []
 
     def _rebuild_evolution(self, stored: Dict[str, Any]) -> Dict[str, Any]:
         """CognitiveEngine._trigger_self_modification weights (evolution_cycle_N).
@@ -160,6 +162,95 @@ class StackIdentity:
                     setattr(weight, field, torch.zeros(tuple(um.meta[name]['shape'])))
         if keys:
             engine.evolution_cycles = max(int(getattr(engine, "evolution_cycles", 0)), max(keys.values()))
+        return {"rebuilt": len(made), "derived_scalars": len(derived)}
+
+    def _rebuild_assimilated(self, stored: Dict[str, Any]) -> Dict[str, Any]:
+        """Rebuild assimilated donor RecursiveWeight owners before UnifiedModel applies saved tensors.
+
+        Prevents assimilated_* RWA entries from turning dormant on reload and guarantees
+        every assimilated weight carries its DeltaComponent, recursive_refs, and valid codebook index."""
+        um, engine = self.um, self.loop.engine
+        import torch
+        import cognition.cognitive_engine as ce
+        keys = sorted({m.group(1) for m in (RE_ASSIMILATED.match(n) for n in um.meta) if m})
+        registry = engine.weight_registry
+        existing = set(getattr(registry, "_weights", {}))
+        made, derived = [], []
+        hidden_dim = int(self.cfg.hidden_dim)
+        for key in keys:
+            if key in existing:
+                continue
+            p = f"engine.weight_registry._weights[{key!r}]."
+            shape = lambda field: tuple(um.meta[p + field]["shape"])  # noqa: E731
+            # Discover all persisted recursive_refs.<i>.* indices in um.meta
+            ref_indices = []
+            i = 0
+            while (p + f"recursive_refs.{i}.relative_position") in um.meta:
+                ref_indices.append(i)
+                i += 1
+            rec = stored.get(key)
+            if rec is None:
+                # Legacy model.lqt written before stack["assimilated"] existed: derive safe scalars
+                rec = {
+                    "base_codebook_index": abs(hash(key)) % max(1, hidden_dim),
+                    "dimension_size": shape("base_phase")[0],
+                    "scale_factor": 1.0,
+                    "delta_depth_scaling": 1.0,
+                    "contribution_weights": [0.15 / (1 + idx) for idx in ref_indices],
+                    "temporal_offsets": list(ref_indices),
+                    "derived": True,
+                }
+                derived.append(key)
+            cws = rec.get("contribution_weights", [])
+            toffs = rec.get("temporal_offsets", [])
+            refs = []
+            for idx in ref_indices:
+                cw = float(cws[idx]) if idx < len(cws) else (0.15 / (1 + idx))
+                toff = int(toffs[idx]) if idx < len(toffs) else idx
+                refs.append(ce.RecursiveReference(
+                    relative_position=torch.zeros(shape(f"recursive_refs.{idx}.relative_position")),
+                    contribution_weight=cw,
+                    transformation_matrix=torch.zeros(shape(f"recursive_refs.{idx}.transformation_matrix")),
+                    temporal_offset=toff,
+                ))
+            delta_comp = None
+            if (p + "base_delta") in um.meta:
+                DeltaComponent = getattr(ce, "DeltaComponent", None)
+                if DeltaComponent is None:
+                    from cognition.lqt_bridge import load_original
+                    DeltaComponent = load_original("recursive_weights_core").DeltaComponent
+                adaptive = torch.ones(shape("delta_adaptive_factor")) if (p + "delta_adaptive_factor") in um.meta else None
+                delta_comp = DeltaComponent(
+                    base_delta=torch.zeros(shape("base_delta")),
+                    depth_scaling=float(rec.get("delta_depth_scaling", 1.0)),
+                    adaptive_factor=adaptive,
+                )
+            b_idx = int(rec.get("base_codebook_index", 0)) % max(1, hidden_dim)
+            w = ce.RecursiveWeight(
+                base_codebook_index=b_idx,
+                tensor_position=torch.zeros(shape("tensor_position")),
+                phase_transform=ce.PhaseTransformation(
+                    base_phase=torch.zeros(shape("base_phase")),
+                    harmonic_amplitudes=torch.zeros(shape("harmonic_amplitudes")),
+                    frequencies=torch.zeros(shape("frequencies")),
+                    phase_offsets=torch.zeros(shape("phase_offsets")),
+                ),
+                recursive_refs=refs,
+                error_preservation=torch.zeros(shape("error_preservation")),
+                delta_component=delta_comp,
+                scale_factor=float(rec.get("scale_factor", 1.0)),
+                dimension_size=int(rec.get("dimension_size", shape("base_phase")[0])),
+            )
+            registry.register_weight(key, w)
+            made.append(key)
+        for key in keys:
+            weight = registry._weights.get(key)
+            if weight is None:
+                continue
+            for field in ("_ema_effective_weight", "_last_effective_weight"):
+                name = f"engine.weight_registry._weights[{key!r}].{field}"
+                if name in um.meta:
+                    setattr(weight, field, torch.zeros(tuple(um.meta[name]["shape"])))
         return {"rebuilt": len(made), "derived_scalars": len(derived)}
 
     def _rebuild_rwa(self) -> Dict[str, Any]:
@@ -232,18 +323,30 @@ class StackIdentity:
         """JSON identity of run-time entities (no float tensor values)."""
         engine, iala = self.loop.engine, self.loop.iala
         evo = {}
+        assim = {}
         for key, w in getattr(engine.weight_registry, "_weights", {}).items():
-            if not key.startswith("evolution_cycle_"):
-                continue
             refs = getattr(w, "recursive_refs", [])
-            evo[key] = {"base_codebook_index": int(getattr(w, "base_codebook_index", 0)),
-                        "dimension_size": int(getattr(w, "dimension_size", self.cfg.hidden_dim)),
-                        "contribution_weights": [float(r.contribution_weight) for r in refs]}
+            if key.startswith("evolution_cycle_"):
+                evo[key] = {"base_codebook_index": int(getattr(w, "base_codebook_index", 0)),
+                            "dimension_size": int(getattr(w, "dimension_size", self.cfg.hidden_dim)),
+                            "contribution_weights": [float(r.contribution_weight) for r in refs]}
+            elif key.startswith("assimilated_"):
+                assim[key] = {
+                    "base_codebook_index": int(getattr(w, "base_codebook_index", 0)) % max(1, int(self.cfg.hidden_dim)),
+                    "dimension_size": int(getattr(w, "dimension_size", self.cfg.hidden_dim)),
+                    "scale_factor": float(getattr(w, "scale_factor", 1.0)),
+                    "delta_depth_scaling": float(getattr(w, "delta_depth_scaling", 1.0)),
+                    "contribution_weights": [float(r.contribution_weight) for r in refs],
+                    "temporal_offsets": [int(getattr(r, "temporal_offset", i)) for i, r in enumerate(refs)],
+                }
         kg = {}
         for h, e in iala.knowledge_graph.entities.items():
             kg[h] = {k: getattr(e, k) for k in KG_ENTITY_FIELDS}
             kg[h]["ethical_vector"] = [float(x) for x in kg[h]["ethical_vector"]]
             kg[h]["coherence_scores"] = {k: float(v) for k, v in kg[h]["coherence_scores"].items()}
+            kg[h]["source_class"] = str(kg[h].get("source_class", "external"))
+            kg[h]["synthesis_depth"] = int(kg[h].get("synthesis_depth", 0))
+            kg[h]["source_lineage"] = [str(x) for x in (kg[h].get("source_lineage") or [])]
             for k in ("timestamp", "ethical_coherence", "reliability_score", "contradiction_level",
                       "integration_difficulty"):
                 kg[h][k] = float(kg[h][k])
@@ -278,7 +381,7 @@ class StackIdentity:
                 "cycle_count": int(getattr(breath, "cycle_count", 0)),
             }
         return {"chat": self.chat_meta, "voice_replay": self.voice_replay[-512:],
-                "evolution": evo, "kg_entities": kg, "entities": entities,
+                "evolution": evo, "assimilated": assim, "kg_entities": kg, "entities": entities,
                 "iala": iala.export_identity(), "bayes": self.loop.bayes.export_identity(),
                 "rsei": self.loop.rsei.export_state(), "step_index": self.loop.step_index,
                 "breath": breath_state,
@@ -338,6 +441,13 @@ class ChatSession(StackIdentity):
             self.um = UnifiedModel.load(self.L, model_path)
         bind_unified(self.um)
         self.loop = RosemaryFullLoop(cfg)
+        # RecursiveWeightRegistry is a process-global singleton; purge any stale dynamic
+        # weights left over from a previously closed ChatSession in the same process so
+        # each model.lqt owns strictly its own evolution_cycle_* and assimilated_* state.
+        reg_map = getattr(getattr(self.loop.engine, "weight_registry", None), "_weights", None)
+        if isinstance(reg_map, dict):
+            for stale_k in [k for k in list(reg_map.keys()) if k.startswith(("evolution_cycle_", "assimilated_"))]:
+                reg_map.pop(stale_k, None)
         _quiet_logs()
         if self.loop.store.native is None or self.loop.store.native.unified is not self.um:
             raise RuntimeError("backbone Psi store is not bound to the loaded model.lqt")
@@ -417,6 +527,7 @@ class ChatSession(StackIdentity):
             loop.breath.cycle_count = int(breath_state.get("cycle_count", 0))
         loop._recent.extend(r for r in prior_records if r)
         rebuilt = {"evolution_weights": self._rebuild_evolution(stack.get("evolution", {})),
+                   "assimilated_weights": self._rebuild_assimilated(stack.get("assimilated", {})),
                    "rwa_content": self._rebuild_rwa(),
                    "kg_entities": self._rebuild_kg(stack.get("kg_entities", {})),
                    "dataclass_entities": self._rebuild_dataclasses(stack.get("entities", []))}
@@ -464,8 +575,12 @@ class ChatSession(StackIdentity):
         sub = self.tokenizer.substrate
         q = sub.extract_fbs(text)
         kg = self.loop.iala.knowledge_graph
-        ents = self.loop.iala.synthesis_engine.rta_attention.select(text, list(kg.entities.values()), max_entities=k)
-        iala_hits = [{"text": e.content_text, "source": e.source_url, "archetype": e.ethical_archetype,
+        from runtime.autodidactic_learning import effective_source_class
+        ents = self.loop.iala.synthesis_engine.rta_attention.select(
+            text, list(kg.entities.values()), max_entities=k, exclude_source_classes={"metareflection"}
+        )
+        iala_hits = [{"text": e.content_text, "source": e.source_url, "source_class": effective_source_class(e),
+                      "archetype": e.ethical_archetype,
                       "fbs_resonance": self._resonance(q, sub.extract_fbs(e.content_text))} for e in ents]
         mem_hits = []
         for r in self.rsl_records:
@@ -547,7 +662,62 @@ class ChatSession(StackIdentity):
         out["reply"] = native_text if voice.ready and native_text else self.compose(out)
         with open(self.transcript, "a", encoding="utf-8") as fh:
             fh.write(json.dumps({k: out[k] for k in ("turn", "text", "reply", "record", "ethical_decision", "lqt", "seconds")}, default=str) + "\n")
+        self._write_live_viz_snapshot(out)
         return out
+
+    def _write_live_viz_snapshot(self, turn_out: Optional[Dict[str, Any]] = None) -> None:
+        """Write live telemetry JSON for runtime/viz/live_server.py to render in real time."""
+        try:
+            snap_path = self.work / "live_state.json"
+            history_path = self.work / "live_history.jsonl"
+            st = self.state()
+            rec = (turn_out or {}).get("record") or {}
+            bvt2 = rec.get("bvt2_volition") or {}
+            rwa = rec.get("rwa_self_mod") or {}
+            point = {
+                "ts": time.time(),
+                "turn": int((turn_out or {}).get("turn", st.get("turns_total", 0))),
+                "user": (turn_out or {}).get("text", ""),
+                "reply": (turn_out or {}).get("reply", ""),
+                "ere": float(rec.get("ere", 0.0)),
+                "rbu": float(rec.get("rbu", 0.0)),
+                "es": float(rec.get("es", 0.0)),
+                "quality": float(rec.get("reflection_quality", 0.0)),
+                "ethical_alignment": float(rec.get("ethical_alignment", 0.0)),
+                "meta_confidence": float(rec.get("meta_confidence", 0.0)),
+                "severity": float(rec.get("contradiction_severity", 0.0)),
+                "drive": float(rec.get("motivation_drive", 0.0)),
+                "breath_phase": str(rec.get("breath_phase", st.get("breath_phase", "INHALE"))),
+                "cognitive_mode": str(rec.get("cognitive_mode", "CREATIVE")),
+                "dW_R": float(rec.get("dW_W_R", 0.0)),
+                "dW_E": float(rec.get("dW_W_E", 0.0)),
+                "dW_M": float(rec.get("dW_W_M", 0.0)),
+                "bvt2_beta": float(bvt2.get("coherence_stiffness_beta", 0.5)),
+                "bvt2_v_star": float(bvt2.get("volitional_momentum_v_star", 0.0)),
+                "bvt2_cohesion": float(bvt2.get("ethical_cohesion", 1.0)),
+                "rwa_updated": list(rwa.get("rwa_updated", [])),
+                "lqt_ops": int(((turn_out or {}).get("lqt") or {}).get("ops", 0)),
+                "lqt_tensors": int(st.get("tensors", 0)),
+                "edit_log_entries": int(st.get("edit_log_entries", 0)),
+                "verify_edit_log": bool(st.get("verify_edit_log", True)),
+            }
+            if turn_out is not None:
+                with open(history_path, "a", encoding="utf-8") as hf:
+                    hf.write(json.dumps(point, default=str) + "\n")
+            assimilator = getattr(self.loop, "assimilator", None)
+            catalog = list(assimilator.assimilated_catalog.values()) if assimilator is not None else []
+            payload = {
+                "model": str(self.model_path),
+                "updated_at": time.time(),
+                "state": st,
+                "latest": point,
+                "assimilated_models": catalog,
+            }
+            tmp_path = snap_path.with_suffix(".json.tmp")
+            tmp_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+            tmp_path.replace(snap_path)
+        except Exception:
+            pass
 
     def teach_voice(self, target: str, repeats: int = 1) -> Dict[str, Any]:
         """Ground the current cognitive state in an utterance.
@@ -782,7 +952,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"  IALA ethical filter: {session.iala_filter if session.iala_filter else 'filter defaults (--iala-filter)'}",
           flush=True)
     print(f"  REST MRC fixed point: {'on' if a.mrc else 'off (--mrc)'}; save every {a.save_every} turns + on exit. "
-          f"Commands: /state /save /teach TARGET /rollback N /quit", flush=True)
+          f"Commands: /state /save /teach TARGET /assimilate PATH [LAYERS] /subversion NAME [CAP] /rollback N /quit", flush=True)
+    session._write_live_viz_snapshot(None)
 
     def run_turn(text: str) -> None:
         out = session.turn(text)
@@ -816,8 +987,27 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print("usage: /teach TARGET (grounds the preceding turn's cognitive state)", flush=True)
             else:
                 _print(session.teach_voice(target, repeats=4))
+        elif cmd == "/assimilate":
+            if len(parts) < 2:
+                print("usage: /assimilate MODEL_PATH [MAX_LAYERS]", flush=True)
+            else:
+                mpath = parts[1]
+                mlayers = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 8
+                entry = session.loop.assimilate_external_model(mpath, max_layers=mlayers)
+                live = session.collect(session.loop.engine, session.loop.iala, session.loop.bayes, session.loop.motivation)
+                session.um.sync(live, keep=session.dormant)
+                session._write_live_viz_snapshot(None)
+                _print(entry)
+        elif cmd == "/subversion":
+            if len(parts) < 2:
+                print("usage: /subversion NAME [CAPABILITY]", flush=True)
+            else:
+                sname = parts[1]
+                caps = [parts[2]] if len(parts) > 2 else None
+                manifest = session.loop.deploy_subversion(sname, capabilities=caps)
+                _print(manifest)
         else:
-            print(f"unknown command {cmd}; commands: /state /save /teach TARGET /rollback N /quit", flush=True)
+            print(f"unknown command {cmd}; commands: /state /save /teach TARGET /assimilate PATH [LAYERS] /subversion NAME [CAP] /rollback N /quit", flush=True)
         return True
 
     status = 0
